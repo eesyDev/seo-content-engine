@@ -9,9 +9,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {php: '8.1', wp: '6.4'}
-          - {php: '8.2', wp: '7.2'}
-          - {php: '8.4', wp: '7.2'}
+          # Historical SEO versions are compatibility fixtures, not production recommendations.
+          - {php: '8.1', wp: '6.4', yoast: '23.0', rankmath: '1.0.232'}
+          - {php: '8.2', wp: '7.2', yoast: 'latest', rankmath: 'latest'}
+          - {php: '8.4', wp: '7.2', yoast: 'latest', rankmath: 'latest'}
     services:
       mysql:
         image: mysql:8.0
@@ -37,6 +38,8 @@ jobs:
       - name: Disposable MySQL WordPress / real SEO plugin matrix
         env:
           SCE_WP_VERSION: ${{ matrix.wp }}
+          SCE_YOAST_VERSION: ${{ matrix.yoast }}
+          SCE_RANKMATH_VERSION: ${{ matrix.rankmath }}
         run: |
           wp core download --version="$SCE_WP_VERSION" --path=/tmp/sce-wp
           wp config create --path=/tmp/sce-wp --dbname=sce_test --dbuser=root --dbpass=root --dbhost=127.0.0.1:3306
@@ -46,10 +49,12 @@ jobs:
           wp plugin activate seo-content-engine --path=/tmp/sce-wp
           SCE_TEST_ALLOW_RESET=1 php tests/review-regressions.php /tmp/sce-wp/wp-load.php
           SCE_TEST_ALLOW_RESET=1 php tests/admin.php /tmp/sce-wp/wp-load.php
-          wp plugin install wordpress-seo --activate --path=/tmp/sce-wp
+          wp plugin install wordpress-seo --version="$SCE_YOAST_VERSION" --activate --path=/tmp/sce-wp
+          wp plugin get wordpress-seo --fields=name,version,status --format=table
           SCE_TEST_ALLOW_RESET=1 php tests/review-regressions.php /tmp/sce-wp/wp-load.php
           wp plugin deactivate wordpress-seo --path=/tmp/sce-wp
-          wp plugin install seo-by-rank-math --activate --path=/tmp/sce-wp
+          wp plugin install seo-by-rank-math --version="$SCE_RANKMATH_VERSION" --activate --path=/tmp/sce-wp
+          wp plugin get seo-by-rank-math --fields=name,version,status --format=table
           SCE_TEST_ALLOW_RESET=1 php tests/review-regressions.php /tmp/sce-wp/wp-load.php
       - name: Uninstall retention and cleanup
         run: SCE_TEST_ALLOW_RESET=1 php tests/uninstall.php /tmp/sce-wp/wp-load.php
