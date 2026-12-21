@@ -67,7 +67,10 @@ final class Planner {
 			fclose( $h );
 			return new \WP_Error( 'csv', 'CSV must have a keyword column.' ); }
 		$rows = array();
-		while ( ( $row = fgetcsv( $h, 0, ',', '"', '' ) ) !== false ) {
+		while ( true ) {
+			$row = fgetcsv( $h, 0, ',', '"', '' );
+			if ( false === $row ) {
+				break; }
 			if ( array( null ) === $row ) {
 				continue; }
 			if ( count( $row ) !== count( $header ) || count( $rows ) >= 100 ) {

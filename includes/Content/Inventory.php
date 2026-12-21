@@ -8,7 +8,7 @@ defined( 'ABSPATH' ) || exit;
 final class Inventory {
 	public static function count(): int {
 		global $wpdb;
-		return (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Schema::table( 'content_inventory' ) ); }
+		return (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i', Schema::table( 'content_inventory' ) ) ); }
 	public static function remove( int $id ): void {
 		global $wpdb;
 		$wpdb->delete( Schema::table( 'content_inventory' ), array( 'post_id' => $id ) ); }
@@ -75,7 +75,7 @@ final class Inventory {
 		$cursor = 0;
 		$top    = array();
 		do {
-			$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT post_id,title,h1,keywords,intent,url FROM ' . Schema::table( 'content_inventory' ) . ' WHERE post_id > %d AND status = %s AND language = %s ORDER BY post_id LIMIT 250', $cursor, 'publish', $language ), ARRAY_A );
+			$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT post_id,title,h1,keywords,intent,url FROM %i WHERE post_id > %d AND status = %s AND language = %s ORDER BY post_id LIMIT 250', Schema::table( 'content_inventory' ), $cursor, 'publish', $language ), ARRAY_A );
 			foreach ( $rows as $r ) {
 				$cursor     = (int) $r['post_id'];
 				$r['score'] = Overlap::score( $topic, $r );
@@ -84,7 +84,7 @@ final class Inventory {
 			$top = array_slice( $top, 0, $limit );
 		} while ( count( $rows ) === 250 );
 		foreach ( $top as &$r ) {
-			$r = array_merge( $r, $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . Schema::table( 'content_inventory' ) . ' WHERE post_id = %d', $r['post_id'] ), ARRAY_A ) ?: array() ); }
+			$r = array_merge( $r, $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE post_id = %d', Schema::table( 'content_inventory' ), $r['post_id'] ), ARRAY_A ) ?: array() ); }
 		return $top;
 	}
 }

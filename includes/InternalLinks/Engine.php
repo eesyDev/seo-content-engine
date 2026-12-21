@@ -8,12 +8,12 @@ defined( 'ABSPATH' ) || exit;
 final class Engine {
 	public static function normalize( string $url ): string {
 		return untrailingslashit( preg_replace( '/#.*$/', '', $url ) ); }
-	public static function valid( string $url, string $language, int $self = 0 ): bool {
+	public static function valid( string $url, string $language, int $current_id = 0 ): bool {
 		if ( wp_parse_url( $url, PHP_URL_HOST ) !== wp_parse_url( home_url(), PHP_URL_HOST ) ) {
 			return false; }
 		$id = url_to_postid( $url );
 		$p  = get_post( $id );
-		if ( ! $id || $id === $self || ! $p || 'publish' !== $p->post_status || $p->post_password || Settings::language( $id ) !== $language || get_post_meta( $id, '_sce_excluded', true ) || in_array( $id, wp_parse_id_list( Settings::get()['excluded_ids'] ), true ) ) {
+		if ( ! $id || $id === $current_id || ! $p || 'publish' !== $p->post_status || $p->post_password || Settings::language( $id ) !== $language || get_post_meta( $id, '_sce_excluded', true ) || in_array( $id, wp_parse_id_list( Settings::get()['excluded_ids'] ), true ) ) {
 			return false; }
 		$d = Metadata::read( $id );
 		if ( str_contains( $d['robots'], 'noindex' ) || self::normalize( $d['canonical'] ) !== self::normalize( get_permalink( $id ) ) || self::normalize( $url ) !== self::normalize( get_permalink( $id ) ) ) {
@@ -33,7 +33,14 @@ final class Engine {
 	}
 	public static function suggest( string $topic, string $language, string $target = '' ): array {
 		$rows     = Inventory::candidates( $topic, $language, 16 );
-		$priority = preg_split( '/\s+/', Settings::profile()['commercial_pages'] ?? '', -1, PREG_SPLIT_NO_EMPTY ) ?: array();
+		$profile  = Settings::profile();
+		$priority = preg_split( '/\s+/', implode( "\n", array( $profile['commercial_pages'] ?? '', $profile['service_pages'] ?? '', $profile['case_pages'] ?? '' ) ), -1, PREG_SPLIT_NO_EMPTY ) ?: array();
+		foreach ( preg_split( '/\s+/', $profile['contact_pages'] ?? '', -1, PREG_SPLIT_NO_EMPTY ) ?: array() as $url ) {
+			$rows[] = array(
+				'url'   => $url,
+				'title' => get_the_title( url_to_postid( $url ) ),
+				'score' => 1,
+			); }
 		if ( $target ) {
 			array_unshift( $priority, $target ); }
 		foreach ( array_reverse( $priority ) as $url ) {

@@ -9,6 +9,8 @@ use SEOContentEngine\Providers\{Budget, Registry};
 use SEOContentEngine\SEO\Metadata;
 use SEOContentEngine\InternalLinks\Engine;
 defined( 'ABSPATH' ) || exit;
+function sce_escape( $v ): string {
+		return esc_html( is_scalar( $v ) ? (string) $v : wp_json_encode( $v, JSON_UNESCAPED_UNICODE ) ); }
 final class Admin {
 	private const PAGES = array(
 		'dashboard' => 'Dashboard',
@@ -41,42 +43,54 @@ final class Admin {
 		foreach ( self::PAGES as $slug => $label ) {
 			add_submenu_page( 'sce-dashboard', $label, $label, 'manage_options', 'sce-' . $slug, array( $this, 'render' ) ); }
 	}
-	private static function e( $v ): string {
-		return esc_html( is_scalar( $v ) ? (string) $v : wp_json_encode( $v, JSON_UNESCAPED_UNICODE ) ); }
+
 	private static function form( string $op, string $page ): void {
 		echo '<form method="post" enctype="multipart/form-data" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="sce_action"><input type="hidden" name="op" value="' . esc_attr( $op ) . '"><input type="hidden" name="return_page" value="' . esc_attr( $page ) . '">';
 		wp_nonce_field( 'sce_action' );
 	}
 	private static function button( string $label ): void {
-		echo '<button class="button button-primary" type="submit">' . self::e( $label ) . '</button>'; }
+		echo '<button class="button button-primary" type="submit">' . sce_escape( $label ) . '</button>'; }
 	private static function field( string $name, string $label, $value = '', string $type = 'text', string $help = '' ): void {
-		echo '<label class="sce-field"><span>' . self::e( $label ) . '</span>';
+		echo '<label class="sce-field"><span>' . sce_escape( $label ) . '</span>';
 		if ( 'textarea' === $type ) {
 			echo '<textarea name="' . esc_attr( $name ) . '" rows="3">' . esc_textarea( (string) $value ) . '</textarea>'; } else {
 			echo '<input type="' . esc_attr( $type ) . '" name="' . esc_attr( $name ) . '" value="' . esc_attr( (string) $value ) . '"' . ( 'number' === $type ? ' min="0" step="any"' : '' ) . '>'; }
 			if ( $help ) {
-				echo '<small>' . self::e( $help ) . '</small>';
+				echo '<small>' . sce_escape( $help ) . '</small>';
 			} echo '</label>';
 	}
 	private static function select( string $name, string $label, array $options, string $selected = '' ): void {
-		echo '<label class="sce-field"><span>' . self::e( $label ) . '</span><select name="' . esc_attr( $name ) . '">';
+		echo '<label class="sce-field"><span>' . sce_escape( $label ) . '</span><select name="' . esc_attr( $name ) . '">';
 		foreach ( $options as $key => $value ) {
 			if ( is_int( $key ) ) {
 				$key = $value;
-			} echo '<option value="' . esc_attr( $key ) . '" ' . selected( $selected, $key, false ) . '>' . self::e( str_replace( '_', ' ', $value ) ) . '</option>';
+			} echo '<option value="' . esc_attr( $key ) . '" ' . selected( $selected, $key, false ) . '>' . sce_escape( str_replace( '_', ' ', $value ) ) . '</option>';
 		} echo '</select></label>';
 	}
 	private static function table( array $headers, array $rows ): void {
 		echo '<div class="sce-table"><table class="widefat striped"><thead><tr>';
 		foreach ( $headers as $h ) {
-			echo '<th>' . self::e( $h ) . '</th>';
+			echo '<th>' . sce_escape( $h ) . '</th>';
 		} echo '</tr></thead><tbody>';
 		if ( ! $rows ) {
-			echo '<tr><td colspan="' . count( $headers ) . '">' . esc_html__( 'No data yet.', 'seo-content-engine' ) . '</td></tr>'; }
+			echo '<tr><td colspan="' . (int) count( $headers ) . '">' . esc_html__( 'No data yet.', 'seo-content-engine' ) . '</td></tr>'; }
 		foreach ( $rows as $row ) {
 			echo '<tr>';
 			foreach ( $row as $cell ) {
-				echo '<td>' . wp_kses( (string) $cell, array_merge( wp_kses_allowed_html( 'post' ), array( 'input' => array( 'type' => true, 'name' => true, 'value' => true, 'aria-label' => true ) ) ) ) . '</td>';
+				echo '<td>' . wp_kses(
+					(string) $cell,
+					array_merge(
+						wp_kses_allowed_html( 'post' ),
+						array(
+							'input' => array(
+								'type'       => true,
+								'name'       => true,
+								'value'      => true,
+								'aria-label' => true,
+							),
+						)
+					)
+				) . '</td>';
 			} echo '</tr>';
 		} echo '</tbody></table></div>';
 	}
@@ -87,14 +101,14 @@ final class Admin {
 		$slug = substr( $page, 4 );
 		if ( ! isset( self::PAGES[ $slug ] ) ) {
 			return; }
-		echo '<div class="wrap sce"><header><div><p class="sce-eyebrow">SEO CONTENT ENGINE · ' . self::e( SCE_VERSION ) . '</p><h1>' . self::e( self::PAGES[ $slug ] ) . '</h1></div><span class="sce-badge">Drafts only</span></header>';
+		echo '<div class="wrap sce"><header><div><p class="sce-eyebrow">SEO CONTENT ENGINE · ' . sce_escape( SCE_VERSION ) . '</p><h1>' . sce_escape( self::PAGES[ $slug ] ) . '</h1></div><span class="sce-badge">Drafts only</span></header>';
 		$notice = get_transient( 'sce_notice_' . get_current_user_id() );
 		if ( $notice ) {
 			delete_transient( 'sce_notice_' . get_current_user_id() );
-			echo '<div class="notice notice-info"><p>' . self::e( $notice ) . '</p></div>'; }
+			echo '<div class="notice notice-info"><p>' . sce_escape( $notice ) . '</p></div>'; }
 		echo '<nav class="sce-nav">';
 		foreach ( self::PAGES as $k => $v ) {
-			echo '<a class="' . ( $k === $slug ? 'active' : '' ) . '" href="' . esc_url( admin_url( 'admin.php?page=sce-' . $k ) ) . '">' . self::e( $v ) . '</a>';
+			echo '<a class="' . ( $k === $slug ? 'active' : '' ) . '" href="' . esc_url( admin_url( 'admin.php?page=sce-' . $k ) ) . '">' . sce_escape( $v ) . '</a>';
 		} echo '</nav>';
 		if ( 'conflict' === Metadata::active() ) {
 			echo '<p class="notice notice-error">' . esc_html__( 'Both Yoast and Rank Math are active. Resolve the conflict; this plugin will use its own SEO fields.', 'seo-content-engine' ) . '</p>'; }
@@ -108,16 +122,16 @@ final class Admin {
 		$stats = array(
 			'Pages'                          => (int) ( wp_count_posts( 'page' )->publish ?? 0 ),
 			'Articles'                       => (int) ( wp_count_posts( 'post' )->publish ?? 0 ),
-			'Planned'                        => (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Schema::table( 'content_plan' ) . " WHERE status IN ('idea','approved','queued','generating')" ),
-			'Generated drafts'               => (int) $wpdb->get_var( "SELECT COUNT(*) FROM $j j INNER JOIN {$wpdb->posts} p ON j.post_id=p.ID WHERE p.post_status='draft'" ),
-			'Generated published'            => (int) $wpdb->get_var( "SELECT COUNT(*) FROM $j j INNER JOIN {$wpdb->posts} p ON j.post_id=p.ID WHERE p.post_status='publish'" ),
-			'Failed jobs'                    => (int) $wpdb->get_var( "SELECT COUNT(*) FROM $j WHERE status='failed'" ),
+			'Planned'                        => (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE status IN ('idea','approved','queued','generating')", Schema::table( 'content_plan' ) ) ),
+			'Generated drafts'               => (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i j INNER JOIN %i p ON j.post_id=p.ID WHERE p.post_status='draft'", $j, $wpdb->posts ) ),
+			'Generated published'            => (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i j INNER JOIN %i p ON j.post_id=p.ID WHERE p.post_status='publish'", $j, $wpdb->posts ) ),
+			'Failed jobs'                    => (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE status='failed'", $j ) ),
 			'Today USD · incl. reservations' => number_format( Budget::spent( gmdate( 'Y-m-d 00:00:00' ) ), 4 ),
 			'Month USD · incl. reservations' => number_format( Budget::spent( gmdate( 'Y-m-01 00:00:00' ) ), 4 ),
 		);
 		echo '<div class="sce-stats">';
 		foreach ( $stats as $label => $v ) {
-			echo '<article><strong>' . self::e( $v ) . '</strong><span>' . self::e( $label ) . '</span></article>';
+			echo '<article><strong>' . sce_escape( $v ) . '</strong><span>' . sce_escape( $label ) . '</span></article>';
 		} echo '</div><section class="sce-panel"><h2>Background processing</h2><p>One job per tick. WP-Cron depends on site traffic. Use a server cron on low-traffic sites. Manual processing may take the configured API timeout.</p>';
 		self::form( 'tick', 'dashboard' );
 		self::button( 'Process one queue / inventory batch' );
@@ -156,7 +170,7 @@ final class Admin {
 		foreach ( get_post_types( array( 'public' => true ), 'objects' ) as $type ) {
 			if ( 'attachment' === $type->name ) {
 				continue;
-			} echo '<label><input type="checkbox" name="settings[post_types][]" value="' . esc_attr( $type->name ) . '" ' . checked( in_array( $type->name, $s['post_types'], true ), true, false ) . '>' . self::e( $type->label ) . '</label> ';
+			} echo '<label><input type="checkbox" name="settings[post_types][]" value="' . esc_attr( $type->name ) . '" ' . checked( in_array( $type->name, $s['post_types'], true ), true, false ) . '>' . sce_escape( $type->label ) . '</label> ';
 		} echo '</fieldset></div>';
 		echo '<p><label><input type="checkbox" name="settings[consent]" value="1" ' . checked( $s['consent'], true, false ) . '> I authorize sending the business profile, editor brief and selected public page titles/keywords to the AI provider. No leads or private post content.</label></p><p>Verify model prices before enabling generation. Failed/uncertain requests retain their full reservation. This is an estimate, not provider billing.</p>';
 		self::button( 'Save settings' );
@@ -224,10 +238,10 @@ final class Admin {
 		global $wpdb;
 		$edit = absint( $_GET['edit'] ?? 0 );
 		if ( $edit ) {
-			$r = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . Schema::table( 'content_plan' ) . ' WHERE id=%d', $edit ), ARRAY_A );
+			$r = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE id=%d', Schema::table( 'content_plan' ), $edit ), ARRAY_A );
 			if ( $r && in_array( $r['status'], array( 'idea', 'approved', 'rejected' ), true ) ) {
 				self::form( 'edit_plan', 'planner' );
-				echo '<section class="sce-panel"><h2>Edit plan #' . $edit . '</h2><input type="hidden" name="id" value="' . $edit . '">';
+				echo '<section class="sce-panel"><h2>Edit plan #' . (int) $edit . '</h2><input type="hidden" name="id" value="' . (int) $edit . '">';
 				$d = json_decode( $r['data'], true );
 				foreach ( $d as $k => $v ) {
 					if ( is_scalar( $v ) || null === $v ) {
@@ -241,10 +255,10 @@ final class Admin {
 		echo '<section class="sce-panel"><h2>Editorial calendar</h2><p>Planned dates are editorial targets. Queueing starts background draft generation now; it never schedules publication.</p>';
 		self::form( 'queue_plan', 'planner' );
 		$rows = array();
-		foreach ( $wpdb->get_results( 'SELECT * FROM ' . Schema::table( 'content_plan' ) . ' ORDER BY planned_at ASC, priority DESC, id DESC LIMIT 200', ARRAY_A ) as $r ) {
+		foreach ( $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i ORDER BY planned_at ASC, priority DESC, id DESC LIMIT 200', Schema::table( 'content_plan' ) ), ARRAY_A ) as $r ) {
 			$d         = json_decode( $r['data'], true );
 			$available = in_array( $r['status'], array( 'idea', 'approved' ), true );
-			$rows[]    = array( $available ? '<input aria-label="Select task ' . (int) $r['id'] . '" type="checkbox" name="ids[]" value="' . (int) $r['id'] . '">' : '', '<a href="' . esc_url( admin_url( 'admin.php?page=sce-planner&edit=' . (int) $r['id'] ) ) . '">' . self::e( $r['topic'] ) . '</a>', self::e( $r['keyword'] ), self::e( $d['intent'] ?? '' ), self::e( $d['content_type'] ?? '' ), self::e( $r['priority'] ), self::e( $r['planned_at'] ), self::e( $r['status'] ), self::e( $d['planning_overlap'] ?? '' ) );
+			$rows[]    = array( $available ? '<input aria-label="Select task ' . (int) $r['id'] . '" type="checkbox" name="ids[]" value="' . (int) $r['id'] . '">' : '', '<a href="' . esc_url( admin_url( 'admin.php?page=sce-planner&edit=' . (int) $r['id'] ) ) . '">' . sce_escape( $r['topic'] ) . '</a>', sce_escape( $r['keyword'] ), sce_escape( $d['intent'] ?? '' ), sce_escape( $d['content_type'] ?? '' ), sce_escape( $r['priority'] ), sce_escape( $r['planned_at'] ), sce_escape( $r['status'] ), sce_escape( $d['planning_overlap'] ?? '' ) );
 		}
 		self::table( array( '', 'Topic / Edit', 'Keyword', 'Intent', 'Type', 'Priority', 'Date UTC', 'Status', 'Overlap candidates' ), $rows );
 		self::button( 'Approve and queue selected (up to 100)' );
@@ -259,7 +273,7 @@ final class Admin {
 	private function jobs(): void {
 		global $wpdb;
 		echo '<section class="sce-panel"><h2>Generation jobs</h2><p>High overlap pauses for review. Consider updating or merging an existing page, changing intent or rejecting the idea. Scores do not prove search cannibalization. Retrying makes a new paid request; unresolved reservations remain counted.</p>';
-		$rows = array(); foreach ( $wpdb->get_results( 'SELECT * FROM ' . Schema::table( 'generation_jobs' ) . ' ORDER BY id DESC LIMIT 100', ARRAY_A ) as $j ) {
+		$rows = array(); foreach ( $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i ORDER BY id DESC LIMIT 100', Schema::table( 'generation_jobs' ) ), ARRAY_A ) as $j ) {
 			$d       = json_decode( $j['payload'], true );
 			$actions = '';
 			if ( ! $j['post_id'] && in_array( $j['status'], array( 'queued', 'failed', 'review' ), true ) ) {
@@ -273,17 +287,17 @@ final class Admin {
 				echo '<button class="button" name="job_action" value="cancel">Reject / cancel</button></form>';
 				$actions = ob_get_clean();
 			}
-			$rows[] = array( (int) $j['id'], self::e( $d['topic'] ?? '' ), '<span class="sce-badge">' . self::e( $j['status'] ) . '</span>', (int) $j['attempts'], $j['post_id'] ? '<a href="' . esc_url( get_edit_post_link( $j['post_id'] ) ?: '#' ) . '">Review draft #' . (int) $j['post_id'] . '</a>' : '', '<details><summary>Details</summary><pre>' . self::e( json_decode( $j['result'], true ) ) . '</pre></details>', $actions );
+			$rows[] = array( (int) $j['id'], sce_escape( $d['topic'] ?? '' ), '<span class="sce-badge">' . sce_escape( $j['status'] ) . '</span>', (int) $j['attempts'], $j['post_id'] ? '<a href="' . esc_url( get_edit_post_link( $j['post_id'] ) ?: '#' ) . '">Review draft #' . (int) $j['post_id'] . '</a>' : '', '<details><summary>Details</summary><pre>' . sce_escape( json_decode( $j['result'], true ) ) . '</pre></details>', $actions );
 		}
 		// Forms are built here from fixed local markup; table() intentionally strips forms, so render this table separately.
 		echo '<div class="sce-table"><table class="widefat striped"><thead><tr>';
 		foreach ( array( 'ID', 'Topic', 'Status', 'Attempts', 'Draft', 'Result', 'Action' ) as $h ) {
-			echo '<th>' . self::e( $h ) . '</th>';
+			echo '<th>' . sce_escape( $h ) . '</th>';
 		} echo '</tr></thead><tbody>';
 		foreach ( $rows as $row ) {
 			echo '<tr>';
 			foreach ( $row as $cell ) {
-				echo '<td>' . $cell . '</td>';
+				echo '<td>' . $cell . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Cells are escaped text, integer casts or fixed local form markup built above.
 			} echo '</tr>';
 		} if ( ! $rows ) {
 			echo '<tr><td colspan="7">No jobs yet.</td></tr>';
@@ -291,7 +305,7 @@ final class Admin {
 	}
 	private function inventory(): void {
 		global $wpdb;
-		echo '<section class="sce-panel"><h2>' . Inventory::count() . ' indexed publications</h2><p>Main content remains in WordPress; inventory stores short searchable summaries. Theme templates/builders may require an extractor filter. Exclusions never change the source publication.</p><p>Status: ' . ( get_option( 'sce_scan_active' ) ? 'Scanning · cursor ' . (int) get_option( 'sce_scan_cursor' ) : 'Idle' ) . '</p>';
+		echo '<section class="sce-panel"><h2>' . (int) Inventory::count() . ' indexed publications</h2><p>Main content remains in WordPress; inventory stores short searchable summaries. Theme templates/builders may require an extractor filter. Exclusions never change the source publication.</p><p>Status: ' . ( get_option( 'sce_scan_active' ) ? 'Scanning · cursor ' . (int) get_option( 'sce_scan_cursor' ) : 'Idle' ) . '</p>';
 		self::form( 'scan', 'inventory' );
 		self::button( 'Start / restart full scan' );
 		echo '</form>';
@@ -316,10 +330,10 @@ final class Admin {
 		self::button( 'Filter' );
 		echo '</form>';
 		$t     = Schema::table( 'content_inventory' );
-		$query = $filter ? $wpdb->prepare( "SELECT * FROM $t WHERE status=%s ORDER BY post_id DESC LIMIT 200", $filter ) : "SELECT * FROM $t ORDER BY post_id DESC LIMIT 200";
+		$query = $filter ? $wpdb->prepare( 'SELECT * FROM %i WHERE status=%s ORDER BY post_id DESC LIMIT 200', $t, $filter ) : $wpdb->prepare( 'SELECT * FROM %i ORDER BY post_id DESC LIMIT 200', $t );
 		$rows  = array();
-		foreach ( $wpdb->get_results( $query, ARRAY_A ) as $r ) {
-			$rows[] = array( (int) $r['post_id'], '<a href="' . esc_url( get_edit_post_link( $r['post_id'] ) ?: '#' ) . '">' . self::e( $r['title'] ) . '</a>', self::e( $r['post_type'] ), self::e( $r['status'] ), self::e( $r['language'] ), self::e( $r['robots'] ), self::e( $r['intent'] ), '<details><summary>Index data</summary><pre>' . self::e( $r ) . '</pre></details>' );
+		foreach ( $wpdb->get_results( $query, ARRAY_A ) /* phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Both branches above prepare all query identifiers and values. */ as $r ) {
+			$rows[] = array( (int) $r['post_id'], '<a href="' . esc_url( get_edit_post_link( $r['post_id'] ) ?: '#' ) . '">' . sce_escape( $r['title'] ) . '</a>', sce_escape( $r['post_type'] ), sce_escape( $r['status'] ), sce_escape( $r['language'] ), sce_escape( $r['robots'] ), sce_escape( $r['intent'] ), '<details><summary>Index data</summary><pre>' . sce_escape( $r ) . '</pre></details>' );
 		} self::table( array( 'ID', 'Title', 'Type', 'Status', 'Language', 'Robots', 'Intent', 'Details' ), $rows );
 		echo '</section>';
 	}
@@ -332,7 +346,7 @@ final class Admin {
 		echo '</form>';
 		$data = get_transient( 'sce_links_' . get_current_user_id() );
 		if ( $data ) {
-			$rows = array_map( static fn( $r ) => array( self::e( $r['title'] ), '<a href="' . esc_url( $r['url'] ) . '">' . self::e( $r['url'] ) . '</a>' ), $data );
+			$rows = array_map( static fn( $r ) => array( sce_escape( $r['title'] ), '<a href="' . esc_url( $r['url'] ) . '">' . sce_escape( $r['url'] ) . '</a>' ), $data );
 			self::table( array( 'Page', 'Verified URL' ), $rows );
 		} echo '</section>';
 	}
@@ -340,13 +354,13 @@ final class Admin {
 		global $wpdb;
 		echo '<section class="sce-panel"><h2>Activity Log</h2>';
 		$rows = array();
-		foreach ( $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . Schema::table( 'logs' ) . ' ORDER BY id DESC LIMIT %d', $limit ), ARRAY_A ) as $r ) {
-			$rows[] = array( self::e( $r['created_at'] ), self::e( $r['event'] ), (int) $r['job_id'], self::e( $r['message'] ) );
+		foreach ( $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i ORDER BY id DESC LIMIT %d', Schema::table( 'logs' ), $limit ), ARRAY_A ) as $r ) {
+			$rows[] = array( sce_escape( $r['created_at'] ), sce_escape( $r['event'] ), (int) $r['job_id'], sce_escape( $r['message'] ) );
 		} self::table( array( 'UTC', 'Event', 'Job', 'Code' ), $rows );
 		if ( 100 === $limit ) {
 			$rows = array();
-			foreach ( $wpdb->get_results( 'SELECT * FROM ' . Schema::table( 'usage' ) . ' ORDER BY id DESC LIMIT 100', ARRAY_A ) as $r ) {
-				$rows[] = array( (int) $r['job_id'], self::e( $r['model'] ), self::e( $r['state'] ), self::e( $r['input_tokens'] ), self::e( $r['output_tokens'] ), self::e( $r['reserved'] ), self::e( $r['cost'] ?? 'Unknown · reserved' ) );
+			foreach ( $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i ORDER BY id DESC LIMIT 100', Schema::table( 'usage' ) ), ARRAY_A ) as $r ) {
+				$rows[] = array( (int) $r['job_id'], sce_escape( $r['model'] ), sce_escape( $r['state'] ), sce_escape( $r['input_tokens'] ), sce_escape( $r['output_tokens'] ), sce_escape( $r['reserved'] ), sce_escape( $r['cost'] ?? 'Unknown · reserved' ) );
 			} echo '<h2>API cost ledger · USD</h2>';
 			self::table( array( 'Job', 'Model', 'State', 'Input', 'Output', 'Reserved', 'Actual estimate' ), $rows );
 		} echo '</section>';
@@ -356,7 +370,7 @@ final class Admin {
 		if ( ! $d ) {
 			echo '<p>No generated editorial review for this publication.</p>';
 			return; }
-		echo '<p>Verify facts, business claims, language, search intent, usefulness and links before publishing. No schema is injected.</p><pre style="white-space:pre-wrap">' . self::e( $d ) . '</pre>';
+		echo '<p>Verify facts, business claims, language, search intent, usefulness and links before publishing. No schema is injected.</p><pre style="white-space:pre-wrap">' . sce_escape( $d ) . '</pre>';
 	}
 	public function handle(): void {
 		if ( ! current_user_can( 'manage_options' ) ) {
@@ -397,7 +411,7 @@ final class Admin {
 		wp_safe_redirect( admin_url( 'admin.php?page=sce-' . $page ) );
 		exit;
 	}
-	private function dispatch( string $op, array $raw ): string|true|\WP_Error {
+	private function dispatch( string $op, array $raw ): string|bool|\WP_Error {
 		global $wpdb;
 		if ( 'profile' === $op ) {
 			$p = array();
@@ -476,7 +490,7 @@ final class Admin {
 		} elseif ( 'edit_plan' === $op ) {
 			$id     = absint( $raw['id'] ?? 0 );
 			$t      = Schema::table( 'content_plan' );
-			$status = $wpdb->get_var( $wpdb->prepare( "SELECT status FROM $t WHERE id=%d", $id ) );
+			$status = $wpdb->get_var( $wpdb->prepare( 'SELECT status FROM %i WHERE id=%d', $t, $id ) );
 			if ( ! in_array( $status, array( 'idea', 'approved', 'rejected' ), true ) ) {
 				return new \WP_Error( 'state', 'Only unqueued plans may be edited.' ); }
 			$d = Planner::clean( (array) ( $raw['plan'] ?? array() ) );
@@ -498,7 +512,7 @@ final class Admin {
 		} elseif ( 'queue_plan' === $op ) {
 			$n      = 0;
 			$errors = array(); foreach ( array_slice( wp_parse_id_list( $raw['ids'] ?? array() ), 0, 100 ) as $id ) {
-				$r = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . Schema::table( 'content_plan' ) . " WHERE id=%d AND status IN ('idea','approved')", $id ), ARRAY_A );
+				$r = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM %i WHERE id=%d AND status IN ('idea','approved')", Schema::table( 'content_plan' ), $id ), ARRAY_A );
 				if ( ! $r ) {
 					continue; }
 				$d = Planner::clean( json_decode( $r['data'], true ) );
@@ -511,10 +525,12 @@ final class Admin {
 		} elseif ( in_array( $op, array( 'generate', 'import' ), true ) ) {
 			$mode = 'import' === $op ? 'plan' : sanitize_key( $raw['mode'] ?? 'single' );
 			$rows = array();
+			// phpcs:disable WordPress.Security.NonceVerification.Missing -- dispatch is private and called only after handle verifies capability and nonce.
 			if ( ! empty( $_FILES['csv']['tmp_name'] ) ) {
-				if ( ! is_uploaded_file( $_FILES['csv']['tmp_name'] ) || UPLOAD_ERR_OK !== $_FILES['csv']['error'] || $_FILES['csv']['size'] > 1048576 || 'csv' !== strtolower( pathinfo( $_FILES['csv']['name'], PATHINFO_EXTENSION ) ) ) {
+				$upload = $_FILES['csv']; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Temporary path must remain exact for is_uploaded_file validation.
+				if ( ! isset( $upload['tmp_name'], $upload['error'], $upload['size'], $upload['name'] ) || ! is_string( $upload['tmp_name'] ) || ! is_string( $upload['name'] ) || ! is_uploaded_file( $upload['tmp_name'] ) || UPLOAD_ERR_OK !== (int) $upload['error'] || (int) $upload['size'] > 1048576 || 'csv' !== strtolower( pathinfo( sanitize_file_name( $upload['name'] ), PATHINFO_EXTENSION ) ) ) {
 					return new \WP_Error( 'csv', 'Upload a CSV file up to 1MB.' );
-				} $rows = Planner::csv( $_FILES['csv']['tmp_name'], $raw );
+				} $rows = Planner::csv( $upload['tmp_name'], $raw );
 				if ( is_wp_error( $rows ) ) {
 					return $rows; }
 			} else {
@@ -537,6 +553,7 @@ final class Admin {
 						return $d;
 					} $rows[] = $d; }
 			}
+			// phpcs:enable WordPress.Security.NonceVerification.Missing
 			if ( 'single' === $mode && count( $rows ) !== 1 ) {
 				return new \WP_Error( 'single', 'Single mode requires exactly one row.' ); }
 			if ( 'smart' === $mode ) {

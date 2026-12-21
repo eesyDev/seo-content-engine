@@ -15,10 +15,10 @@ defined( 'ABSPATH' ) || exit;
 define( 'SCE_VERSION', '0.1.0' );
 define( 'SCE_FILE', __FILE__ );
 spl_autoload_register(
-	static function ( $class ) {
+	static function ( $class_name ) {
 		$prefix = __NAMESPACE__ . '\\';
-		if ( str_starts_with( $class, $prefix ) ) {
-			$file = __DIR__ . '/includes/' . str_replace( '\\', '/', substr( $class, strlen( $prefix ) ) ) . '.php';
+		if ( str_starts_with( $class_name, $prefix ) ) {
+			$file = __DIR__ . '/includes/' . str_replace( '\\', '/', substr( $class_name, strlen( $prefix ) ) ) . '.php';
 			if ( is_file( $file ) ) {
 				require_once $file; }
 		}

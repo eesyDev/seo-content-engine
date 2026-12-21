@@ -54,6 +54,13 @@ final class Validator {
 		$dom->loadHTML( '<?xml encoding="UTF-8"><html><body>' . $html . '</body></html>' );
 		libxml_clear_errors();
 		libxml_use_internal_errors( $prev );
+		$body       = $dom->getElementsByTagName( 'body' )->item( 0 );
+		$normalized = '';
+		if ( $body ) {
+			foreach ( $body->childNodes as $node ) { // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- Native DOM API property.
+				$normalized .= $dom->saveHTML( $node ); }
+		}
+		$html = wp_kses( $normalized, $tags );
 		$urls = array_column( $allowed, 'url' );
 		$seen = array();
 		foreach ( $dom->getElementsByTagName( 'a' ) as $a ) {
@@ -68,7 +75,12 @@ final class Validator {
 			if ( ! is_array( $l ) || ! isset( $l['url'] ) || ! in_array( $l['url'], $urls, true ) ) {
 				return new \WP_Error( 'unknown_url', 'Invalid internal link declaration.' ); }
 		}
-		$text = wp_strip_all_tags( $html );
+		$text = html_entity_decode( wp_strip_all_tags( $html ), ENT_QUOTES, 'UTF-8' );
+		preg_match_all( '~https?://[^\s<>\"\']+~u', $text, $plain_urls );
+		foreach ( $plain_urls[0] as $plain_url ) {
+			if ( ! in_array( rtrim( $plain_url, '.,;)' ), $urls, true ) ) {
+				return new \WP_Error( 'unknown_url', 'Unverified URL in visible text.' ); }
+		}
 		preg_match_all( '/(?:[$€£₸₽]\s*\d[\d,.]*|\d[\d,.]*\s*(?:USD|KZT|EUR|руб|тенге|доллар))/iu', $text, $prices );
 		foreach ( $prices[0] as $price ) {
 			if ( ! str_contains( (string) ( $profile['prices'] ?? '' ), $price ) ) {

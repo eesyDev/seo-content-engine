@@ -15,6 +15,8 @@ final class Generator {
 			return new \WP_Error( 'configuration', 'Configure profile, CTA, model, API key and data transfer consent.' ); }
 		if ( ! get_option( 'sce_scan_complete' ) || get_option( 'sce_scan_active' ) ) {
 			return new \WP_Error( 'inventory', 'Complete inventory scan first.' ); }
+		if ( ! class_exists( '\DOMDocument' ) || ! function_exists( 'mb_strlen' ) ) {
+			return new \WP_Error( 'extensions', 'PHP DOM and mbstring extensions are required.' ); }
 		$candidates = Inventory::candidates( $p['topic'] . ' ' . $p['keyword'], $p['language'] );
 		$report     = Overlap::report( $candidates );
 		if ( ! empty( $report ) && 'high' === $report[0]['level'] && empty( $p['overlap_ack'] ) ) {
@@ -73,7 +75,7 @@ final class Generator {
 				'post_author'  => (int) $job['author_id'],
 				'meta_input'   => array(
 					'_sce_job_id'          => (int) $job['id'],
-					'_sce_language' => $p['language'],
+					'_sce_language'        => $p['language'],
 					'_sce_generated'       => 1,
 					'_sce_primary_keyword' => $p['keyword'],
 					'_sce_intent'          => $p['intent'],

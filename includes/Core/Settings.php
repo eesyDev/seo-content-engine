@@ -3,7 +3,7 @@ namespace SEOContentEngine\Core;
 
 defined( 'ABSPATH' ) || exit;
 final class Settings {
-	public const PROFILE = array( 'company_name', 'website', 'language', 'country', 'cities', 'currency', 'description', 'services', 'audience', 'verified_advantages', 'prices', 'cases', 'contacts', 'cta', 'tone', 'forbidden_claims', 'commercial_pages', 'competitors', 'instructions' );
+	public const PROFILE = array( 'company_name', 'website', 'language', 'country', 'cities', 'currency', 'description', 'services', 'audience', 'verified_advantages', 'prices', 'cases', 'contacts', 'cta', 'tone', 'forbidden_claims', 'commercial_pages', 'service_pages', 'case_pages', 'contact_pages', 'competitors', 'instructions' );
 	public static function defaults(): array {
 		return array(
 			'provider'      => 'openai',

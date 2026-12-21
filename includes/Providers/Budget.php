@@ -7,7 +7,7 @@ defined( 'ABSPATH' ) || exit;
 final class Budget {
 	public static function spent( string $since ): float {
 		global $wpdb;
-		return (float) $wpdb->get_var( $wpdb->prepare( 'SELECT COALESCE(SUM(COALESCE(cost,reserved)),0) FROM ' . Schema::table( 'usage' ) . ' WHERE created_at >= %s', $since ) );
+		return (float) $wpdb->get_var( $wpdb->prepare( 'SELECT COALESCE(SUM(COALESCE(cost,reserved)),0) FROM %i WHERE created_at >= %s', Schema::table( 'usage' ), $since ) );
 	}
 	public static function estimate( int $bytes ): float {
 		$s = Settings::get();

@@ -5,7 +5,7 @@ use SEOContentEngine\Core\Settings;
 use SEOContentEngine\Providers\Provider;
 defined( 'ABSPATH' ) || exit;
 final class Client implements Provider {
-	public function test(): true|\WP_Error {
+	public function test(): bool|\WP_Error {
 		$s = Settings::get();
 		if ( ! Settings::key() || ! $s['model'] ) {
 			return new \WP_Error( 'configuration', 'Set API key and model.' ); }
