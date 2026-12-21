@@ -23,8 +23,9 @@ final class Planner {
 		if ( ! in_array( $d['post_type'], Settings::types(), true ) ) {
 			return new \WP_Error( 'post_type', 'Select an enabled public post type.' ); }
 		$d['language'] = $d['language'] ?: ( Settings::profile()['language'] ?? get_locale() );
-		if ( ! preg_match( '/^[a-zA-Z]{2,3}(?:[_-][a-zA-Z0-9]{2,8})*$/', $d['language'] ) ) {
-			return new \WP_Error( 'language', 'Use a language locale, for example the detected site locale.' ); }
+		$d['language'] = \SEOContentEngine\Core\Language::resolve( $d['language'] );
+		if ( is_wp_error( $d['language'] ) ) {
+			return $d['language']; }
 		if ( $d['target_url'] && ( wp_parse_url( $d['target_url'], PHP_URL_HOST ) !== wp_parse_url( home_url(), PHP_URL_HOST ) || ! url_to_postid( $d['target_url'] ) ) ) {
 			return new \WP_Error( 'target_url', 'Commercial target must be an existing local publication.' ); }
 		$d['words']          = max( 400, min( 5000, (int) ( $d['words'] ?: 1200 ) ) );

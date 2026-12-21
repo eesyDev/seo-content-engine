@@ -56,23 +56,45 @@ final class Inventory {
 	public static function start(): void {
 		global $wpdb;
 		$wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE post_id NOT IN (SELECT ID FROM %i)', Schema::table( 'content_inventory' ), $wpdb->posts ) );
+		$types = Settings::types();
+		if ( $types ) {
+			$placeholders = implode( ',', array_fill( 0, count( $types ), '%s' ) );
+			$sql          = 'DELETE FROM %i WHERE post_type NOT IN (' . $placeholders . ')';
+			$wpdb->query( $wpdb->prepare( $sql, array_merge( array( Schema::table( 'content_inventory' ) ), $types ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Only generated placeholders, all values prepared.
+		} else {
+			$wpdb->query( $wpdb->prepare( 'DELETE FROM %i', Schema::table( 'content_inventory' ) ) ); }
+		foreach ( wp_parse_id_list( Settings::get()['excluded_ids'] ) as $id ) {
+			self::remove( $id ); }
 		update_option( 'sce_scan_cursor', 0, false );
-		update_option( 'sce_scan_active', true, false ); }
+		update_option( 'sce_scan_active', true, false );
+	}
 	public static function batch(): int {
 		global $wpdb;
+		$types  = Settings::types();
+		$size   = 100;
 		$cursor = (int) get_option( 'sce_scan_cursor', 0 );
-		$ids    = $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE ID > %d ORDER BY ID ASC LIMIT 25", $cursor ) );
+		$ids    = array();
+		if ( $types ) {
+			$placeholders = implode( ',', array_fill( 0, count( $types ), '%s' ) );
+			$sql          = "SELECT ID FROM %i WHERE ID > %d AND post_type IN ($placeholders) AND post_status IN ('publish','draft','pending','future','private') ORDER BY ID LIMIT %d";
+			$ids          = $wpdb->get_col( $wpdb->prepare( $sql, array_merge( array( $wpdb->posts, $cursor ), $types, array( $size ) ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Dynamic list contains placeholders only.
+		}
 		foreach ( $ids as $id ) {
-			self::saved( (int) $id, get_post( $id ), true );
-			update_option( 'sce_scan_cursor', (int) $id, false ); }
-		if ( count( $ids ) < 25 ) {
+			self::saved( (int) $id, get_post( $id ), true ); }
+		if ( $ids ) {
+			update_option( 'sce_scan_cursor', (int) end( $ids ), false ); }
+		if ( count( $ids ) < $size ) {
 			update_option( 'sce_scan_active', false, false );
 			update_option( 'sce_scan_complete', time(), false );
-			Settings::log( 'inventory', 'scan_complete' ); }
+			Settings::log( 'inventory', 'scan_complete' );
+		}
 		return count( $ids );
 	}
 	public static function candidates( string $topic, string $language, int $limit = 8 ): array {
 		global $wpdb;
+		$language = \SEOContentEngine\Core\Language::resolve( $language );
+		if ( is_wp_error( $language ) ) {
+			throw new \InvalidArgumentException( esc_html( $language->get_error_message() ) ); }
 		// Rank all IDs/titles in bounded batches; retain only top candidates, then hydrate short summaries.
 		$cursor = 0;
 		$top    = array();

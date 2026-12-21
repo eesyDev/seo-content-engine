@@ -39,13 +39,13 @@ final class Settings {
 	}
 	public static function language( int $id = 0 ): string {
 		if ( $id && function_exists( 'pll_get_post_language' ) ) {
-			return (string) pll_get_post_language( $id, 'locale' ); }
+			return Language::canonical( (string) ( pll_get_post_language( $id, 'locale' ) ?: get_locale() ) ); }
 		if ( $id && has_filter( 'wpml_post_language_details' ) ) {
 			$d = apply_filters( 'wpml_post_language_details', null, $id );
 			if ( is_array( $d ) && ! empty( $d['locale'] ) ) {
-				return $d['locale']; }
+				return Language::canonical( $d['locale'] ); }
 		}
-		return $id && get_post_meta( $id, '_sce_language', true ) ? (string) get_post_meta( $id, '_sce_language', true ) : get_locale();
+		return Language::canonical( $id && get_post_meta( $id, '_sce_language', true ) ? (string) get_post_meta( $id, '_sce_language', true ) : get_locale() );
 	}
 	public static function log( string $event, string $message, int $job = 0 ): void {
 		global $wpdb;
