@@ -1,0 +1,10 @@
+{
+  "name": "eesydev/seo-content-engine",
+  "description": "Universal WordPress AI editorial workflow",
+  "type": "wordpress-plugin",
+  "license": "GPL-2.0-or-later",
+  "require": {"php": ">=8.1"},
+  "require-dev": {"wp-coding-standards/wpcs": "^3.0", "phpcompatibility/phpcompatibility-wp": "^2.1"},
+  "config": {"allow-plugins": {"dealerdirect/phpcodesniffer-composer-installer": true}},
+  "scripts": {"test": "php tests/unit.php", "lint": "find . -path ./vendor -prune -o -name '*.php' -exec php -l {} \;"}
+}
