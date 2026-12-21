@@ -350,10 +350,15 @@ final class Admin {
 		foreach ( $wpdb->get_results( $query, ARRAY_A ) /* phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Both branches above prepare all query identifiers and values. */ as $r ) {
 			$rows[] = array( (int) $r['post_id'], '<a href="' . esc_url( get_edit_post_link( $r['post_id'] ) ?: '#' ) . '">' . sce_escape( $r['title'] ) . '</a>', sce_escape( $r['post_type'] ), sce_escape( $r['status'] ), sce_escape( $r['language'] ), sce_escape( $r['robots'] ), sce_escape( $r['intent'] ), '<details><summary>Index data</summary><pre>' . sce_escape( $r ) . '</pre></details>' );
 		} self::table( array( 'ID', 'Title', 'Type', 'Status', 'Language', 'Robots', 'Intent', 'Details' ), $rows );
+		self::form( 'intent', 'inventory' );
+		self::field( 'source_id', 'Post ID to classify', '', 'number' );
+		self::select( 'intent', 'Confirmed search intent (metadata only)', array_merge( array( 'unknown' ), Planner::INTENTS ) );
+		self::button( 'Confirm and save search intent' );
+		echo '</form>';
 		echo '</section>';
 	}
 	private function links(): void {
-		echo '<section class="sce-panel"><h2>Internal linking recommendations</h2><p>Recommendations only. Published content is never modified. Deleted, private, password-protected, noindex, other-language and redirected targets are excluded.</p>';
+		echo '<section class="sce-panel"><h2>Internal linking recommendations</h2><p>Recommendations only. Published content is never modified. Local publication, language, canonical and SEO rules are checked immediately. Known HTTP redirects/noindex/deletions are excluded from cached background checks. local_only means HTTP is not checked yet; unreachable means hosting prevented verification. Neither is shown as verified.</p>';
 		self::form( 'links', 'links' );
 		self::field( 'topic', 'Topic / keyword' );
 		self::field( 'source_id', 'Existing source post ID (optional)', '', 'number' );
@@ -508,6 +513,13 @@ final class Admin {
 			if ( ! in_array( $a, array( 'retry', 'acknowledge', 'cancel' ), true ) ) {
 				return new \WP_Error( 'action', 'Unknown action.' );
 			} return Queue::action( absint( $raw['id'] ?? 0 ), $a );
+		} elseif ( 'intent' === $op ) {
+			$id     = absint( $raw['source_id'] ?? 0 );
+			$intent = sanitize_key( $raw['intent'] ?? 'unknown' );
+			if ( ! get_post( $id ) || ! current_user_can( 'edit_post', $id ) || ! in_array( $intent, array_merge( array( 'unknown' ), Planner::INTENTS ), true ) ) {
+				return new \WP_Error( 'intent', 'Select an accessible publication and a valid intent.' ); }
+			update_post_meta( $id, '_sce_intent', $intent );
+			return 'Confirmed intent saved; post content was not changed.';
 		} elseif ( 'links' === $op ) {
 			$source_id = absint( $raw['source_id'] ?? 0 );
 			$topic     = sanitize_text_field( $raw['topic'] ?? '' );

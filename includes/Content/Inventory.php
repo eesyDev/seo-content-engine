@@ -40,7 +40,7 @@ final class Inventory {
 				'seo_title'    => $seo['seo_title'],
 				'description'  => $seo['description'],
 				'keywords'     => $seo['keywords'] ?: get_post_meta( $id, '_sce_primary_keyword', true ),
-				'intent'       => get_post_meta( $id, '_sce_intent', true ),
+				'intent'       => get_post_meta( $id, '_sce_intent', true ) ?: 'unknown',
 				'excerpt'      => mb_substr( wp_strip_all_tags( strip_shortcodes( $content ) ), 0, 1600 ),
 				'language'     => Settings::language( $id ),
 				'canonical'    => $seo['canonical'],

@@ -12,7 +12,12 @@ final class Plugin {
 		add_filter( 'cron_schedules', array( self::class, 'intervals' ) );
 		Schema::migrate();
 		self::schedule();
-		if ( ! get_option( 'sce_scan_complete' ) && ! get_option( 'sce_scan_active' ) ) {
+		self::ensure_index();
+	}
+	public static function ensure_index(): void {
+		if ( '2' !== get_option( 'sce_index_version' ) ) {
+			Inventory::start();
+			update_option( 'sce_index_version', '2', false ); } elseif ( ! get_option( 'sce_scan_complete' ) && ! get_option( 'sce_scan_active' ) ) {
 			Inventory::start(); }
 	}
 	public static function intervals( array $s ): array {
@@ -36,6 +41,7 @@ final class Plugin {
 		add_filter( 'cron_schedules', array( self::class, 'intervals' ) );
 		if ( is_admin() ) {
 			Schema::migrate();
+			self::ensure_index();
 			self::schedule();
 			( new \SEOContentEngine\Admin\Admin() )->register(); }
 		add_action( 'transition_post_status', array( Queue::class, 'post_status' ), 20, 3 );

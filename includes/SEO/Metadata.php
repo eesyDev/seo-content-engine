@@ -35,8 +35,9 @@ final class Metadata {
 			$raw_robots = $m( 'rank_math_robots' );
 			$r          = is_array( $raw_robots ) ? array_filter( $raw_robots, 'is_string' ) : array();
 			if ( ! $r ) {
-				$r = (array) get_option( 'rank-math-options-titles', array() );
-				$r = (array) ( $r[ 'pt_' . get_post_type( $id ) . '_robots' ] ?? array() ); }
+				$options = (array) get_option( 'rank-math-options-titles', array() );
+				$custom  = $options[ 'pt_' . get_post_type( $id ) . '_custom_robots' ] ?? false;
+				$r       = (array) ( in_array( $custom, array( true, 1, '1', 'on' ), true ) ? ( $options[ 'pt_' . get_post_type( $id ) . '_robots' ] ?? array() ) : ( $options['robots_global'] ?? array() ) ); }
 			$d = array(
 				'seo_title'   => $m( 'rank_math_title' ),
 				'description' => $m( 'rank_math_description' ),

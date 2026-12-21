@@ -84,6 +84,20 @@ $checked = Validator::validate( wp_json_encode( $slash ), array( array( 'url' =>
 check( ! is_wp_error( $checked ) && str_contains( $checked['content_html'], 'existing-target/"' ), 'allowlisted trailing-slash variant normalized instead of rejected' );
 add_shortcode( 'sce_executable', static fn() => 'unused' ); $shortcode = $base; $shortcode['content_html'] .= '[sce_executable]';
 check( is_wp_error( Validator::validate( wp_json_encode( $shortcode ), array(), $data, Settings::profile() ) ), 'registered executable shortcodes remain forbidden' ); remove_shortcode( 'sce_executable' );
+$unknown_intent = $wpdb->get_var( $wpdb->prepare( 'SELECT intent FROM %i WHERE post_id=%d', Schema::table( 'content_inventory' ), $focus ) );
+check( 'unknown' === $unknown_intent, 'unclassified existing post is explicitly unknown' );
+$focus_content = get_post( $focus )->post_content;
+$dispatch->invoke( $admin, 'intent', array( 'source_id' => $focus, 'intent' => 'commercial' ) );
+check( 'commercial' === $wpdb->get_var( $wpdb->prepare( 'SELECT intent FROM %i WHERE post_id=%d', Schema::table( 'content_inventory' ), $focus ) ) && get_post( $focus )->post_content === $focus_content, 'editor can confirm intent without changing existing content' );
+if ( 'rankmath' === \SEOContentEngine\SEO\Metadata::active() ) {
+ $old_rank_options = get_option( 'rank-math-options-titles', array() );
+ $rank_settings = $old_rank_options; $rank_settings['pt_post_custom_robots'] = 'on'; $rank_settings['pt_post_robots'] = array( 'noindex' );
+ update_option( 'rank-math-options-titles', $rank_settings, false ); delete_post_meta( $focus, 'rank_math_robots' );
+ check( str_contains( \SEOContentEngine\SEO\Metadata::read( $focus )['robots'], 'noindex' ), 'Rank Math missing post robots inherits type noindex' );
+ $rank_settings['pt_post_custom_robots'] = 'off'; $rank_settings['robots_global'] = array( 'noindex' ); update_option( 'rank-math-options-titles', $rank_settings, false );
+ check( str_contains( \SEOContentEngine\SEO\Metadata::read( $focus )['robots'], 'noindex' ), 'Rank Math inherits global noindex when type override is off' );
+ update_option( 'rank-math-options-titles', $old_rank_options, false );
+}
 $old_limit = ini_get( 'max_execution_time' ); $old_started = $_SERVER['REQUEST_TIME_FLOAT'] ?? null;
 ini_set( 'max_execution_time', '30' ); $_SERVER['REQUEST_TIME_FLOAT'] = microtime( true );
 check( Runtime::timeout( 180 ) <= 22, 'HTTP timeout leaves worker cleanup time within 30 second PHP limit' );
