@@ -6,7 +6,7 @@
 - Configurable business profile, locale, public CPTs, exclusions and reusable prompt templates.
 - Server-side OpenAI adapter with configurable model, timeout/retries and protected key sources.
 - Batched inventory and save/meta update indexing without redundant full content copies.
-- Single, bulk/CSV and smart editorial planning with editable ideas and dates.
+- Single, bulk/CSV and AI intent-aware smart editorial planning with editable ideas and dates.
 - Serial background queue, unique job fingerprints, leases, crash recovery and explicit retry/cancel.
 - Conservative daily/monthly budget reservations, token usage ledger and redacted event codes.
 - Lexical/AI topic overlap warnings; high overlap pauses for editorial acknowledgement.

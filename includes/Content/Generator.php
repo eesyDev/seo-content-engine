@@ -62,7 +62,8 @@ final class Generator {
 			if ( ! Engine::valid( $url, $p['language'] ) ) {
 				return new \WP_Error( 'link_changed', 'A recommended link is no longer eligible.' ); }
 		}
-		if ( ! in_array( $p['post_type'], Settings::types(), true ) || ! user_can( (int) $job['author_id'], 'manage_options' ) ) {
+		$post_type_object = get_post_type_object( $p['post_type'] );
+		if ( ! $post_type_object || ! in_array( $p['post_type'], Settings::types(), true ) || ! user_can( (int) $job['author_id'], 'manage_options' ) || ! user_can( (int) $job['author_id'], $post_type_object->cap->create_posts ) ) {
 			return new \WP_Error( 'permission', 'Job author no longer has permission.' ); }
 		$id = wp_insert_post(
 			array(

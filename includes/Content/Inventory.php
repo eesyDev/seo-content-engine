@@ -54,6 +54,8 @@ final class Inventory {
 		);
 	}
 	public static function start(): void {
+		global $wpdb;
+		$wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE post_id NOT IN (SELECT ID FROM %i)', Schema::table( 'content_inventory' ), $wpdb->posts ) );
 		update_option( 'sce_scan_cursor', 0, false );
 		update_option( 'sce_scan_active', true, false ); }
 	public static function batch(): int {

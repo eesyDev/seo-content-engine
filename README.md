@@ -15,7 +15,7 @@ Standalone WordPress plugin for an editorial workflow: inventory → plan → AI
 3. Configure key, provider/model, token limit and prices in USD per million input/output tokens. Set positive daily/monthly limits. Verify current provider prices; model names and prices are deliberately not embedded in the plugin.
 4. Review the data transfer description and enable consent. Use **Test Connection** to verify credentials/model access without a content generation charge.
 5. Complete **Content Inventory** using the background worker or manual batches. Select public CPTs and exclusions in Settings. Initial and save-triggered indexing are local.
-6. **Generate Content**: Single (one keyword), Bulk (up to 100 keywords or CSV), or Smart (editable grouped ideas; no paid generation until queued). Choose language, intent, type and template.
+6. **Generate Content**: Single (one keyword), Bulk (up to 100 keywords or CSV), or Smart (paid AI intent grouping; editable ideas, article drafts after queue approval). Choose language, intent, type and template.
 7. Inspect jobs, resolve overlap warnings, and review standard WordPress drafts. SEO fields are saved for the detected plugin. Review notes, FAQ, image prompt/alt and schema preview are in the draft's **Editorial Review** metabox.
 
 The plugin never publishes, creates redirects, overwrites existing content or modifies themes/Core. Content update mode creates a separate draft. Publication is an editor action in WordPress.
@@ -45,7 +45,7 @@ UTF-8, comma-delimited, header required, maximum 100 rows / 1 MB. `keyword` is r
 keyword,topic,secondary_keywords,intent,content_type,language,country,city,target_url,priority,planned_at,estimated_cost,audience,words,instructions,template,post_type
 ```
 
-Intents: `informational`, `commercial`, `transactional`, `navigational`. Content types are listed in the form. `target_url` must resolve to an existing local post. Dates are UTC editorial targets, not scheduled publication. Smart uses lexical grouping within the editor-selected intent/language, checks inventory and proposes ideas; it is not search-volume research or an autonomous SEO strategy.
+Intents: `informational`, `commercial`, `transactional`, `navigational`. Content types are listed in the form. `target_url` must resolve to an existing local post. Dates are UTC editorial targets, not scheduled publication. Smart makes a separately budgeted AI request to infer intent and cluster exact input keywords by meaning/language. It checks inventory and proposes editable ideas without generating articles. The returned plan must cover all input keywords exactly once. It is not search-volume research or an autonomous SEO strategy.
 
 ### Queue and spending
 

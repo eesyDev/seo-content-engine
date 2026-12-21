@@ -10,6 +10,12 @@ $admin = new SEOContentEngine\Admin\Admin();
 $dispatch = new ReflectionMethod( $admin, 'dispatch' );
 $n = 0;
 function verify( $value, $label ) { global $n; if ( ! $value ) { throw new RuntimeException( $label ); } ++$n; echo "PASS $label\n"; }
+add_filter( 'pre_http_request', static function( $pre, $args, $url ) {
+ if ( ! str_starts_with( $url, 'https://api.openai.com/' ) ) { return $pre; }
+ $request = json_decode( $args['body'], true ); $input = json_decode( $request['messages'][1]['content'], true ); $groups = array();
+ foreach ( $input['keywords'] as $item ) { $groups[] = array( 'keywords' => array( $item['keyword'] ), 'language' => $item['language'], 'topic' => $item['keyword'], 'intent' => 'commercial', 'recommendation' => 'Review this intent and existing content.' ); }
+ return array( 'headers' => array(), 'response' => array( 'code' => 200 ), 'body' => wp_json_encode( array( 'choices' => array( array( 'message' => array( 'content' => wp_json_encode( array( 'groups' => $groups ) ) ) ) ), 'usage' => array( 'prompt_tokens' => 200, 'completion_tokens' => 300 ) ) ) );
+}, 10, 3 );
 $r = $dispatch->invoke( $admin, 'generate', array( 'mode' => 'smart', 'keywords' => "admin lexical group\nadmin lexical group example\nother idea", 'topic' => '', 'language' => 'en_US' ) );
 verify( ! is_wp_error( $r ), 'Smart proposals prepared through admin service' );
 foreach ( array( 'dashboard', 'planner', 'generate', 'inventory', 'links', 'settings', 'logs' ) as $page ) {

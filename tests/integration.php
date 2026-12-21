@@ -89,6 +89,15 @@ $mock          = function ( $pre, $args, $url ) use ( &$mode, &$calls, &$mock_no
 			);}
 		$request = json_decode( $args['body'], true );
 		$brief   = json_decode( $request['messages'][1]['content'], true );
+        if ( isset( $brief['keywords'] ) ) {
+            $groups = array();
+            foreach ( $brief['keywords'] as $item ) { $groups[] = array( 'keywords' => array( $item['keyword'] ), 'language' => $item['language'], 'topic' => $item['keyword'], 'intent' => 'commercial', 'recommendation' => 'Review existing pages first.' ); }
+            if ( $mode === 'plan_invented' ) { $groups[0]['keywords'][0] = 'invented keyword'; }
+            if ( $mode === 'plan_missing' ) { array_pop( $groups ); }
+            if ( $mode === 'plan_repeat' ) { $groups[] = $groups[0]; }
+            if ( $mode === 'plan_intent' ) { $groups[0]['intent'] = 'unknown'; }
+            return array( 'headers' => array(), 'response' => array( 'code' => 200 ), 'body' => wp_json_encode( array( 'choices' => array( array( 'message' => array( 'content' => wp_json_encode( array( 'groups' => $groups ) ) ) ) ), 'usage' => array( 'prompt_tokens' => 250, 'completion_tokens' => 450 ) ) ) );
+        }
 		$p       = $brief['request'];
 		$russian = $p['language'] === 'ru_RU';
 		$title   = $russian ? 'Практическое руководство' : 'A practical guide';
@@ -394,9 +403,21 @@ check( ! has_action( 'wp_head', 'sce_schema' ) && ! has_action( 'wp_head', 'sce_
 $preview = \SEOContentEngine\Content\SchemaPreview::build( $post->ID, array( 'title' => 'Draft title', 'meta_description' => 'Verified description', 'faq' => array() ), array( 'company_name' => 'Verified business', 'website' => home_url() ), 'informational_article' );
 check( count( $preview['@graph'] ) === 3, 'review schema includes organization article breadcrumb' );
 check( ! in_array( 'FAQPage', array_column( $preview['@graph'], '@type' ), true ), 'no invisible FAQ schema' );
-wp_update_post( array( 'ID' => $post->ID, 'post_status' => 'publish' ) ); check( job( $id )['status'] === 'published', 'explicit editor publication synchronizes job' );
-wp_update_post( array( 'ID' => $post->ID, 'post_status' => 'draft' ) ); check( job( $id )['status'] === 'draft', 'editor unpublishing synchronizes job' );
+$publication_test_post = (int) $post->ID;
+$publication_test_job = (int) get_post_meta( $publication_test_post, '_sce_job_id', true );
+wp_update_post( array( 'ID' => $publication_test_post, 'post_status' => 'publish' ) ); check( job( $publication_test_job )['status'] === 'published', 'explicit editor publication synchronizes job' );
+wp_update_post( array( 'ID' => $publication_test_post, 'post_status' => 'draft' ) ); check( job( $publication_test_job )['status'] === 'draft', 'editor unpublishing synchronizes job' );
 check( get_post_meta( $ru_j['post_id'], '_sce_language', true ) === 'ru_RU', 'per-post language retained without theme dependencies' );
 $monthly = $s; $monthly['monthly_limit'] = .00001; update_option( 'sce_settings', $monthly, false ); check( is_wp_error( Budget::reserve( 999, 100 ) ), 'monthly budget enforced' ); update_option( 'sce_settings', $s, false );
+
+$mode = 'ok';
+$smart_inputs = array( Planner::clean( array( 'keyword' => 'smart commercial process', 'language' => 'en_US' ) ), Planner::clean( array( 'keyword' => 'умный план', 'language' => 'ru_RU' ) ) );
+$smart_proposal = \SEOContentEngine\Content\SmartPlanner::propose( $smart_inputs );
+check( is_array( $smart_proposal ) && count( $smart_proposal ) === 2, 'AI Smart plan covers exact input keywords' );
+check( $smart_proposal[0]['intent'] === 'commercial', 'AI Smart infers intent' );
+check( $smart_proposal[1]['language'] === 'ru_RU', 'AI Smart preserves locale' );
+foreach ( array( 'plan_invented', 'plan_missing', 'plan_repeat', 'plan_intent' ) as $plan_case ) { $mode = $plan_case; check( is_wp_error( \SEOContentEngine\Content\SmartPlanner::propose( $smart_inputs ) ), $plan_case . ' rejected before saving' ); }
+$mode = 'ok';
+$held_lock = new Lock(); $held_lock->acquire(); check( is_wp_error( \SEOContentEngine\Content\SmartPlanner::propose( $smart_inputs ) ), 'Smart respects worker lock' ); $held_lock->release();
 
 echo "\n$n integration assertions passed on WordPress " . get_bloginfo( 'version' ) . ' / PHP ' . PHP_VERSION . ' / SEO ' . Metadata::active() . ".\n";

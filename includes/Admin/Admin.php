@@ -215,7 +215,7 @@ final class Admin {
 		echo '</div>';
 	}
 	private function generate(): void {
-		echo '<section class="sce-panel"><h2>Single / Bulk / Smart</h2><p>Enter one keyword per line or upload UTF-8 CSV (maximum 100 items / 1 MB). Smart groups similar keywords within the selected intent and proposes editable tasks with inventory overlap warnings. Review intents yourself. Content updates create a separate draft; existing pages are never overwritten.</p>';
+		echo '<section class="sce-panel"><h2>Single / Bulk / Smart</h2><p>Enter one keyword per line or upload UTF-8 CSV (maximum 100 items / 1 MB). Smart makes a paid AI request to infer intents, group keywords and propose editable tasks with inventory overlap warnings. Review inferred intents yourself. Content updates create a separate draft; existing pages are never overwritten.</p>';
 		self::form( 'generate', 'generate' );
 		self::select(
 			'mode',
@@ -258,7 +258,22 @@ final class Admin {
 		foreach ( $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i ORDER BY planned_at ASC, priority DESC, id DESC LIMIT 200', Schema::table( 'content_plan' ) ), ARRAY_A ) as $r ) {
 			$d         = json_decode( $r['data'], true );
 			$available = in_array( $r['status'], array( 'idea', 'approved' ), true );
-			$rows[]    = array( $available ? '<input aria-label="Select task ' . (int) $r['id'] . '" type="checkbox" name="ids[]" value="' . (int) $r['id'] . '">' : '', '<a href="' . esc_url( admin_url( 'admin.php?page=sce-planner&edit=' . (int) $r['id'] ) ) . '">' . sce_escape( $r['topic'] ) . '</a>', sce_escape( $r['keyword'] ), sce_escape( $d['intent'] ?? '' ), sce_escape( $d['content_type'] ?? '' ), sce_escape( $r['priority'] ), sce_escape( $r['planned_at'] ), sce_escape( $r['status'] ), sce_escape( $d['planning_overlap'] ?? '' ) );
+			$rows[]    = array(
+				$available ? '<input aria-label="Select task ' . (int) $r['id'] . '" type="checkbox" name="ids[]" value="' . (int) $r['id'] . '">' : '',
+				'<a href="' . esc_url( admin_url( 'admin.php?page=sce-planner&edit=' . (int) $r['id'] ) ) . '">' . sce_escape( $r['topic'] ) . '</a>',
+				sce_escape( $r['keyword'] ),
+				sce_escape( $d['intent'] ?? '' ),
+				sce_escape( $d['content_type'] ?? '' ),
+				sce_escape( $r['priority'] ),
+				sce_escape( $r['planned_at'] ),
+				sce_escape( $r['status'] ),
+				sce_escape(
+					array(
+						'candidates'     => $d['planning_overlap'] ?? array(),
+						'recommendation' => $d['planning_recommendation'] ?? '',
+					)
+				),
+			);
 		}
 		self::table( array( '', 'Topic / Edit', 'Keyword', 'Intent', 'Type', 'Priority', 'Date UTC', 'Status', 'Overlap candidates' ), $rows );
 		self::button( 'Approve and queue selected (up to 100)' );
@@ -559,7 +574,10 @@ final class Admin {
 			if ( 'smart' === $mode ) {
 				if ( ! get_option( 'sce_scan_complete' ) ) {
 					return new \WP_Error( 'inventory', 'Complete inventory before smart planning.' );
-				} $rows = Planner::smart( $rows ); }
+				} $rows = \SEOContentEngine\Content\SmartPlanner::propose( $rows );
+				if ( is_wp_error( $rows ) ) {
+					return $rows; }
+			}
 			$n      = 0;
 			$errors = array();
 			foreach ( $rows as $d ) {
