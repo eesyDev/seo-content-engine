@@ -1,5 +1,6 @@
 <?php
 namespace SEOContentEngine\Providers;
+
 use SEOContentEngine\Core\Settings;
 use SEOContentEngine\Database\Schema;
 defined( 'ABSPATH' ) || exit;
@@ -16,14 +17,35 @@ final class Budget {
 	/** Caller MUST hold the site-wide worker lock for reservation and the complete API attempt. */
 	public static function reserve( int $job, int $bytes ): int|\WP_Error {
 		global $wpdb;
-		$s = Settings::get(); $amount = self::estimate( $bytes );
-		if ( $s['input_rate'] <= 0 || $s['output_rate'] <= 0 || $s['daily_limit'] <= 0 || $s['monthly_limit'] <= 0 ) { return new \WP_Error( 'rates', 'Set verified model prices and positive daily/monthly limits in USD.' ); }
-		if ( self::spent( gmdate( 'Y-m-d 00:00:00' ) ) + $amount > $s['daily_limit'] || self::spent( gmdate( 'Y-m-01 00:00:00' ) ) + $amount > $s['monthly_limit'] ) { return new \WP_Error( 'budget', 'Daily or monthly budget exceeded, including unresolved reservations.' ); }
-		$ok = $wpdb->insert( Schema::table( 'usage' ), array( 'job_id' => $job, 'model' => $s['model'], 'reserved' => $amount, 'state' => 'reserved', 'created_at' => current_time( 'mysql', true ) ) );
+		$s      = Settings::get();
+		$amount = self::estimate( $bytes );
+		if ( $s['input_rate'] <= 0 || $s['output_rate'] <= 0 || $s['daily_limit'] <= 0 || $s['monthly_limit'] <= 0 ) {
+			return new \WP_Error( 'rates', 'Set verified model prices and positive daily/monthly limits in USD.' ); }
+		if ( self::spent( gmdate( 'Y-m-d 00:00:00' ) ) + $amount > $s['daily_limit'] || self::spent( gmdate( 'Y-m-01 00:00:00' ) ) + $amount > $s['monthly_limit'] ) {
+			return new \WP_Error( 'budget', 'Daily or monthly budget exceeded, including unresolved reservations.' ); }
+		$ok = $wpdb->insert(
+			Schema::table( 'usage' ),
+			array(
+				'job_id'     => $job,
+				'model'      => $s['model'],
+				'reserved'   => $amount,
+				'state'      => 'reserved',
+				'created_at' => current_time( 'mysql', true ),
+			)
+		);
 		return $ok ? (int) $wpdb->insert_id : new \WP_Error( 'database', 'Unable to reserve budget.' );
 	}
-	public static function settle( int $id, array $r ): void {
-		global $wpdb; $s = Settings::get();
-		$wpdb->update( Schema::table( 'usage' ), array( 'input_tokens' => $r['input_tokens'], 'output_tokens' => $r['output_tokens'], 'cost' => ( $r['input_tokens'] * $s['input_rate'] + $r['output_tokens'] * $s['output_rate'] ) / 1000000, 'state' => 'charged' ), array( 'id' => $id ) );
+	public static function settle( int $id, array $r, array $s ): void {
+		global $wpdb;
+		$wpdb->update(
+			Schema::table( 'usage' ),
+			array(
+				'input_tokens'  => $r['input_tokens'],
+				'output_tokens' => $r['output_tokens'],
+				'cost'          => ( $r['input_tokens'] * $s['input_rate'] + $r['output_tokens'] * $s['output_rate'] ) / 1000000,
+				'state'         => 'charged',
+			),
+			array( 'id' => $id )
+		);
 	}
 }

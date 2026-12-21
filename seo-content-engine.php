@@ -10,16 +10,20 @@
  * License: GPL-2.0-or-later
  */
 namespace SEOContentEngine;
+
 defined( 'ABSPATH' ) || exit;
 define( 'SCE_VERSION', '0.1.0' );
 define( 'SCE_FILE', __FILE__ );
-spl_autoload_register( static function ( $class ) {
-	$prefix = __NAMESPACE__ . '\\';
-	if ( str_starts_with( $class, $prefix ) ) {
-		$file = __DIR__ . '/includes/' . str_replace( '\\', '/', substr( $class, strlen( $prefix ) ) ) . '.php';
-		if ( is_file( $file ) ) { require_once $file; }
+spl_autoload_register(
+	static function ( $class ) {
+		$prefix = __NAMESPACE__ . '\\';
+		if ( str_starts_with( $class, $prefix ) ) {
+			$file = __DIR__ . '/includes/' . str_replace( '\\', '/', substr( $class, strlen( $prefix ) ) ) . '.php';
+			if ( is_file( $file ) ) {
+				require_once $file; }
+		}
 	}
-} );
+);
 register_activation_hook( __FILE__, array( Core\Plugin::class, 'activate' ) );
 register_deactivation_hook( __FILE__, array( Core\Plugin::class, 'deactivate' ) );
 add_action( 'plugins_loaded', array( Core\Plugin::class, 'boot' ) );

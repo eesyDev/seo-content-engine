@@ -1,5 +1,6 @@
 <?php
 namespace SEOContentEngine\Security;
+
 defined( 'ABSPATH' ) || exit;
 final class Lock {
 	private string $token = '';
@@ -11,7 +12,15 @@ final class Lock {
 			wp_cache_delete( 'sce_worker_lock', 'options' );
 		}
 		$this->token = wp_generate_uuid4();
-		return add_option( 'sce_worker_lock', array( 'token' => $this->token, 'expires' => time() + 900 ), '', false );
+		return add_option(
+			'sce_worker_lock',
+			array(
+				'token'   => $this->token,
+				'expires' => time() + 900,
+			),
+			'',
+			false
+		);
 	}
 	public function release(): void {
 		global $wpdb;
