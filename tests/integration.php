@@ -390,4 +390,13 @@ check( (bool) wp_next_scheduled( 'sce_tick' ), 'reactivation schedules queue' );
 $logs = wp_json_encode( $wpdb->get_results( 'SELECT * FROM ' . Schema::table( 'logs' ), ARRAY_A ) );
 check( ! str_contains( $logs, 'fake-test-key' ) && ! str_contains( $logs, 'secret-remote-body' ) && ! str_contains( $logs, 'do-not-log-this-secret' ), 'logs exclude keys and remote bodies' );
 check( ! has_action( 'wp_head', 'sce_schema' ) && ! has_action( 'wp_head', 'sce_meta' ), 'no SEO output hooks' );
+
+$preview = \SEOContentEngine\Content\SchemaPreview::build( $post->ID, array( 'title' => 'Draft title', 'meta_description' => 'Verified description', 'faq' => array() ), array( 'company_name' => 'Verified business', 'website' => home_url() ), 'informational_article' );
+check( count( $preview['@graph'] ) === 3, 'review schema includes organization article breadcrumb' );
+check( ! in_array( 'FAQPage', array_column( $preview['@graph'], '@type' ), true ), 'no invisible FAQ schema' );
+wp_update_post( array( 'ID' => $post->ID, 'post_status' => 'publish' ) ); check( job( $id )['status'] === 'published', 'explicit editor publication synchronizes job' );
+wp_update_post( array( 'ID' => $post->ID, 'post_status' => 'draft' ) ); check( job( $id )['status'] === 'draft', 'editor unpublishing synchronizes job' );
+check( get_post_meta( $ru_j['post_id'], '_sce_language', true ) === 'ru_RU', 'per-post language retained without theme dependencies' );
+$monthly = $s; $monthly['monthly_limit'] = .00001; update_option( 'sce_settings', $monthly, false ); check( is_wp_error( Budget::reserve( 999, 100 ) ), 'monthly budget enforced' ); update_option( 'sce_settings', $s, false );
+
 echo "\n$n integration assertions passed on WordPress " . get_bloginfo( 'version' ) . ' / PHP ' . PHP_VERSION . ' / SEO ' . Metadata::active() . ".\n";

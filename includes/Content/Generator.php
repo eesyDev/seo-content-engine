@@ -123,6 +123,7 @@ final class Generator {
 				'image_prompt'           => $d['image_prompt'],
 				'image_alt'              => $d['image_alt'],
 				'faq'                    => $d['faq'],
+				'schema_preview'         => SchemaPreview::build( $id, $d, $profile, $p['content_type'] ),
 				'schema_recommendations' => array( 'Article/BlogPosting for editorial content; Service for a service page. Review Organization and BreadcrumbList in the active SEO plugin. FAQPage only for visible FAQ. No schema injected.' ),
 			)
 		);

@@ -1,0 +1,93 @@
+# SEO Content Engine
+
+Standalone WordPress plugin for an editorial workflow: inventory → plan → AI draft → human review. No theme dependency, bundled company profiles, fixed niche, domain, country or content language. Version **0.1.0**; staging candidate, not yet certified for production.
+
+## Requirements
+
+- WordPress 6.4+, PHP 8.1+ with DOM and mbstring, working WordPress HTTP API and WP-Cron.
+- Administrator (`manage_options`) access. A provider API key, model supporting Chat Completions JSON object output, and verified model prices.
+- MySQL/MariaDB as supported by WordPress. Local tests used the official SQLite integration; MySQL CI is included but was not executed in this environment.
+
+## Install and generate
+
+1. Upload `seo-content-engine-0.1.0.zip` in Plugins → Add New → Upload, then activate on a staging site.
+2. Open **SEO Content Engine → Settings**. Fill the business profile with verified facts, real CTA and the site language locale. Website/language default to this installation.
+3. Configure key, provider/model, token limit and prices in USD per million input/output tokens. Set positive daily/monthly limits. Verify current provider prices; model names and prices are deliberately not embedded in the plugin.
+4. Review the data transfer description and enable consent. Use **Test Connection** to verify credentials/model access without a content generation charge.
+5. Complete **Content Inventory** using the background worker or manual batches. Select public CPTs and exclusions in Settings. Initial and save-triggered indexing are local.
+6. **Generate Content**: Single (one keyword), Bulk (up to 100 keywords or CSV), or Smart (editable grouped ideas; no paid generation until queued). Choose language, intent, type and template.
+7. Inspect jobs, resolve overlap warnings, and review standard WordPress drafts. SEO fields are saved for the detected plugin. Review notes, FAQ, image prompt/alt and schema preview are in the draft's **Editorial Review** metabox.
+
+The plugin never publishes, creates redirects, overwrites existing content or modifies themes/Core. Content update mode creates a separate draft. Publication is an editor action in WordPress.
+
+## Configuration and operations
+
+- [Setup guide (Russian)](docs/SETUP-RU.md)
+- [Database and extension points](docs/ARCHITECTURE.md)
+- [Testing, evidence and limitations](docs/TEST-REPORT.md)
+- [Changelog](CHANGELOG.md)
+
+Preferred key configuration, outside Git, above `wp-settings.php` in `wp-config.php`:
+
+```php
+define( 'SCE_OPENAI_API_KEY', getenv( 'SCE_OPENAI_API_KEY' ) ?: '' );
+```
+
+Alternatively set the environment variable directly or enter a server-stored key in Settings. Precedence: constant → environment → non-autoloaded option. Keys are never returned to browser fields, export or plugin activity logs. The option is protected by WordPress administrator/database access; it is not an encrypted secrets vault. Remove it from Settings when using infrastructure secret management.
+
+OpenAI calls use a fixed HTTPS endpoint, server-side authorization and `store:false`. Other provider implementations can register through `sce_providers`; changing models does not change content logic. Anthropic and Gemini are not bundled adapters in 0.1.0.
+
+### Bulk CSV
+
+UTF-8, comma-delimited, header required, maximum 100 rows / 1 MB. `keyword` is required; defaults come from the form. Quote cells containing commas. See [example](docs/content-plan-example.csv). Supported columns:
+
+```
+keyword,topic,secondary_keywords,intent,content_type,language,country,city,target_url,priority,planned_at,estimated_cost,audience,words,instructions,template,post_type
+```
+
+Intents: `informational`, `commercial`, `transactional`, `navigational`. Content types are listed in the form. `target_url` must resolve to an existing local post. Dates are UTC editorial targets, not scheduled publication. Smart uses lexical grouping within the editor-selected intent/language, checks inventory and proposes ideas; it is not search-volume research or an autonomous SEO strategy.
+
+### Queue and spending
+
+One serial job per minute. WP-Cron relies on traffic. On low-traffic installations configure an ordinary server cron, for example:
+
+```cron
+* * * * * cd /path/to/wordpress && wp cron event run --due-now --quiet
+```
+
+Manual processing is available on Dashboard. Hosting PHP execution limits must accommodate request timeout plus link checks; use CLI cron for longer requests. Cancellation applies to waiting/failed/review jobs, not an in-flight HTTP request. Maximum 100 pending jobs.
+
+Before each paid attempt, reserve a conservative bound based on UTF-8 input bytes and maximum output tokens. Known usage settles at configured rates. Errors without trustworthy usage retain reservations; temporary HTTP failures can retry with a fresh reservation and bounded backoff. Transport timeouts/interrupted workers require explicit review/retry. Reservations count against UTC day/month limits. Provider billing is authoritative; cached discounts and special model charges are not inferred. Unresolved reservations are deliberately not cleared automatically. Review provider usage before retrying; 0.1.0 has no reconciliation UI.
+
+### SEO and multilingual operation
+
+Detects Yoast/Rank Math at runtime; writes their title/description/focus keyword metadata on new drafts only. With neither, retains own fields without output. With both active, warns and uses own fields. Does not emit meta tags or schema, and does not change canonical/robots. Existing SEO plugin watchers handle their index updates.
+
+Detects locale per post, supports selecting language per task, sets language through Polylang/WPML APIs when installed, otherwise retains `_sce_language`. Recommendations are restricted to the same locale. WordPress core alone does not add multilingual routing or language switchers. Third-party language plugins require staging interoperability checks. Admin UI is English; localized content is supported.
+
+### Updates and removal
+
+Back up database and plugin folder. Finish/stop queue work, deactivate, replace the plugin folder or upload a newer ZIP with WordPress's replace action, and reactivate. Versioned schema migration runs on activation/admin load. Test updates on staging first; replacing plugin code does not edit content.
+
+Deactivation removes the cron event and retains drafts/published posts/settings/history. Uninstall always removes the stored API key; other plugin data stays unless **Delete plugin data on uninstall** was explicitly enabled. That option deletes only plugin tables/options. Ordinary posts and editorial metadata remain. Single-site activation per multisite subsite is supported; network activation is refused.
+
+## Development
+
+No Composer dependencies are required at runtime. `composer install` installs development tools from the lockfile.
+
+```sh
+composer test
+composer lint
+vendor/bin/phpcs --standard=PHPCompatibilityWP --runtime-set testVersion 8.1- --extensions=php --ignore='vendor/*,tests/*' .
+```
+
+Run integration tests **only against a disposable local WordPress database**:
+
+```sh
+SCE_TEST_ALLOW_RESET=1 php tests/integration.php /path/to/wp-load.php
+SCE_TEST_ALLOW_RESET=1 php tests/admin.php /path/to/wp-load.php
+```
+
+Tests intentionally clear plugin test tables and create test posts. CI provides a PHP/WordPress/MySQL matrix. Build an installation ZIP with `python3 scripts/build.py`. No production deployment workflow is included.
+
+License: GPL-2.0-or-later.
