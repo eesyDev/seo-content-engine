@@ -32,7 +32,8 @@ final class Metadata {
 					$d['robots'] = 'noindex'; }
 			}
 		} elseif ( 'rankmath' === $p ) {
-			$r = (array) $m( 'rank_math_robots' );
+			$raw_robots = $m( 'rank_math_robots' );
+			$r          = is_array( $raw_robots ) ? array_filter( $raw_robots, 'is_string' ) : array();
 			if ( ! $r ) {
 				$r = (array) get_option( 'rank-math-options-titles', array() );
 				$r = (array) ( $r[ 'pt_' . get_post_type( $id ) . '_robots' ] ?? array() ); }

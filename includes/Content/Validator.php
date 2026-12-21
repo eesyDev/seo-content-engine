@@ -46,9 +46,12 @@ final class Validator {
 			'a'          => array( 'href' => true ),
 		);
 		$raw  = preg_replace( '/<h1\b[^>]*>.*?<\/h1>/is', '', $d['content_html'] );
-		if ( preg_match( '/<\s*(script|iframe|object|embed|form|input|style|img)\b|\[[^\]]+\]/i', $raw ) ) {
+		if ( preg_match( '/<\s*(script|iframe|object|embed|form|input|style|img)\b/i', $raw ) ) {
 			return new \WP_Error( 'unsafe_html', 'Executable or embedded content rejected.' ); }
-		$html = wp_kses( $raw, $tags );
+		$html          = wp_kses( $raw, $tags );
+		$was_sanitized = $html !== $raw;
+		if ( ! empty( get_shortcode_regex() ) && preg_match( '/' . get_shortcode_regex() . '/s', $html ) ) {
+			return new \WP_Error( 'unsafe_html', 'Executable registered shortcode rejected.' ); }
 		$dom  = new \DOMDocument();
 		$prev = libxml_use_internal_errors( true );
 		$dom->loadHTML( '<?xml encoding="UTF-8"><html><body>' . $html . '</body></html>' );
@@ -57,28 +60,38 @@ final class Validator {
 		$body       = $dom->getElementsByTagName( 'body' )->item( 0 );
 		$normalized = '';
 		if ( $body ) {
-			foreach ( $body->childNodes as $node ) { // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- Native DOM API property.
+			foreach ( $body->childNodes as $node ) { // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- Native DOM API. // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- Native DOM API property.
 				$normalized .= $dom->saveHTML( $node ); }
 		}
-		$html = wp_kses( $normalized, $tags );
+		$html    = wp_kses( $normalized, $tags );
+		$url_map = array();
+		foreach ( $allowed as $entry ) {
+			$url_map[ Engine::normalize( $entry['url'] ) ] = $entry['url']; }
 		$urls = array_column( $allowed, 'url' );
 		$seen = array();
 		foreach ( $dom->getElementsByTagName( 'a' ) as $a ) {
 			$u = html_entity_decode( $a->getAttribute( 'href' ) );
-			if ( ! in_array( $u, $urls, true ) ) {
+			if ( ! isset( $url_map[ Engine::normalize( $u ) ] ) ) {
 				return new \WP_Error( 'unknown_url', 'Content contains a URL outside the verified link list.' ); }
-			$seen[] = $u;
+			$a->setAttribute( 'href', $url_map[ Engine::normalize( $u ) ] );
+			$seen[] = $url_map[ Engine::normalize( $u ) ];
 		}
+		$normalized = '';
+		if ( $body ) {
+			foreach ( $body->childNodes as $node ) { // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- Native DOM API.
+				$normalized .= $dom->saveHTML( $node ); }
+		} // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- Native DOM API.
+		$html = wp_kses( $normalized, $tags );
 		if ( count( $seen ) > 7 ) {
 			return new \WP_Error( 'links', 'Too many internal links.' ); }
 		foreach ( $d['internal_links'] as $l ) {
-			if ( ! is_array( $l ) || ! isset( $l['url'] ) || ! in_array( $l['url'], $urls, true ) ) {
+			if ( ! is_array( $l ) || ! isset( $l['url'] ) || ! is_string( $l['url'] ) || ! isset( $url_map[ Engine::normalize( $l['url'] ) ] ) ) {
 				return new \WP_Error( 'unknown_url', 'Invalid internal link declaration.' ); }
 		}
 		$text = html_entity_decode( wp_strip_all_tags( $html ), ENT_QUOTES, 'UTF-8' );
 		preg_match_all( '~https?://[^\s<>\"\']+~u', $text, $plain_urls );
 		foreach ( $plain_urls[0] as $plain_url ) {
-			if ( ! in_array( rtrim( $plain_url, '.,;)' ), $urls, true ) ) {
+			if ( ! isset( $url_map[ Engine::normalize( rtrim( $plain_url, '.,;)' ) ) ] ) ) {
 				return new \WP_Error( 'unknown_url', 'Unverified URL in visible text.' ); }
 		}
 		preg_match_all( '/(?:[$€£₸₽]\s*\d[\d,.]*|\d[\d,.]*\s*(?:USD|KZT|EUR|руб|тенге|доллар))/iu', $text, $prices );
@@ -111,7 +124,7 @@ final class Validator {
 		$d['content_html'] = $html;
 		$d['slug']         = sanitize_title( $d['slug'] ?: $d['title'] );
 		$d['warnings']     = array_map( 'sanitize_text_field', array_filter( $d['warnings'], 'is_string' ) );
-		if ( $html !== $raw ) {
+		if ( $was_sanitized ) {
 			$d['warnings'][] = 'HTML was sanitized; inspect the resulting draft.'; }
 		$d['warnings'][] = 'Human review required: facts, language, intent, claims, link relevance and business data.';
 		return $d;

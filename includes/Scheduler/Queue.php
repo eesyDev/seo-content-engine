@@ -9,11 +9,20 @@ defined( 'ABSPATH' ) || exit;
 final class Queue {
 	public static function enqueue( array $d, int $plan = 0 ): int|\WP_Error {
 		global $wpdb;
+		$d['language'] = \SEOContentEngine\Core\Language::resolve( $d['language'] );
+		if ( is_wp_error( $d['language'] ) ) {
+			return $d['language']; }
 		if ( (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE status IN ('queued','generating')", Schema::table( 'generation_jobs' ) ) ) >= 100 ) {
 			return new \WP_Error( 'queue_full', 'Queue limited to 100 pending jobs.' ); }
 		$fingerprint = hash( 'sha256', implode( '|', array( implode( ' ', \SEOContentEngine\Content\Overlap::tokens( $d['keyword'] ) ), $d['language'], $d['intent'] ) ) );
-		if ( $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM %i WHERE fingerprint=%s', Schema::table( 'generation_jobs' ), $fingerprint ) ) ) {
-			return new \WP_Error( 'duplicate', 'This keyword, intent and language already has a job. Review the existing job.' ); }
+		$previous    = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE fingerprint=%s', Schema::table( 'generation_jobs' ), $fingerprint ), ARRAY_A );
+		if ( $previous ) {
+			$post = $previous['post_id'] ? get_post( $previous['post_id'] ) : null;
+			if ( 'rejected' === $previous['status'] || ( $previous['post_id'] && ( ! $post || 'trash' === $post->post_status ) ) ) {
+				self::retire( (int) $previous['id'] ); } else {
+				return new \WP_Error( 'duplicate', 'An active job or retained draft already exists for this keyword, intent and locale. Retry the existing failed job or cancel it first.' ); }
+		}
+
 		$previous_errors = $wpdb->suppress_errors( true );
 		$ok              = $wpdb->insert(
 			Schema::table( 'generation_jobs' ),
@@ -37,6 +46,52 @@ final class Queue {
 		Settings::log( 'queued', 'job_queued', $id );
 		return $id;
 	}
+	public static function retire( int $id ): void {
+		global $wpdb;
+		$wpdb->update(
+			Schema::table( 'generation_jobs' ),
+			array(
+				'fingerprint' => hash( 'sha256', 'retired-job:' . $id ),
+				'status'      => 'rejected',
+			),
+			array( 'id' => $id )
+		);
+	}
+	public static function deleted( int $post_id ): void {
+		$id = (int) get_post_meta( $post_id, '_sce_job_id', true );
+		if ( $id ) {
+			self::retire( $id ); }
+	}
+	public static function enqueue_smart( array $rows ): int|\WP_Error {
+		$payload = array(
+			'topic'    => 'Smart content plan (' . count( $rows ) . ' keywords)',
+			'keyword'  => 'smart-plan:' . hash( 'sha256', wp_json_encode( $rows ) ),
+			'language' => get_locale(),
+			'intent'   => 'planning',
+			'_kind'    => 'smart',
+			'rows'     => $rows,
+		);
+		return self::enqueue( $payload );
+	}
+	private static function run_smart( array $job ): array|\WP_Error {
+		if ( ! user_can( (int) $job['author_id'], 'manage_options' ) ) {
+			return new \WP_Error( 'permission', 'Planning author no longer has permission.' ); }
+		$payload = json_decode( $job['payload'], true );
+		$rows    = \SEOContentEngine\Content\SmartPlanner::propose( $payload['rows'], true, (int) $job['id'] );
+		if ( is_wp_error( $rows ) ) {
+			return $rows; }
+		$ids = array();
+		foreach ( $rows as $row ) {
+			$id = Planner::create( $row );
+			if ( is_wp_error( $id ) ) {
+				return $id;
+			} $ids[] = $id; }
+		return array(
+			'post_id'  => 0,
+			'plan_ids' => $ids,
+			'code'     => 'smart_plan_created',
+		);
+	}
 	public static function post_status( string $new_status, string $old, $post ): void {
 		$id = (int) get_post_meta( $post->ID, '_sce_job_id', true );
 		if ( ! $id || $new_status === $old ) {
@@ -45,6 +100,8 @@ final class Queue {
 		$j = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE id=%d', Schema::table( 'generation_jobs' ), $id ), ARRAY_A );
 		if ( ! $j || (int) $j['post_id'] !== (int) $post->ID ) {
 			return; }
+		if ( 'trash' === $new_status ) {
+			self::retire( $id ); }
 		$status = 'publish' === $new_status ? 'published' : ( 'draft' === $new_status ? 'draft' : ( 'trash' === $new_status ? 'rejected' : 'review' ) );
 		$wpdb->update(
 			Schema::table( 'generation_jobs' ),
@@ -107,7 +164,9 @@ final class Queue {
 			}
 			if ( get_option( 'sce_scan_active' ) ) {
 				Inventory::batch();
-				return; }
+				if ( ! get_option( 'sce_scan_complete' ) ) {
+					return; }
+			}
 			$j = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM %i WHERE status = 'queued' AND available_at <= %s ORDER BY id LIMIT 1", $t, current_time( 'mysql', true ) ), ARRAY_A );
 			if ( ! $j ) {
 				return; }
@@ -126,7 +185,9 @@ final class Queue {
 			if ( 1 !== $ok ) {
 				return;
 			} self::plan_status( (int) $j['plan_id'], 'generating' );
-			$r = Generator::run( $j );
+			$payload  = json_decode( $j['payload'], true );
+			$is_smart = 'smart' === ( $payload['_kind'] ?? '' );
+			$r        = $is_smart ? self::run_smart( $j ) : Generator::run( $j );
 			if ( is_wp_error( $r ) ) {
 				$code = $r->get_error_code();
 				if ( 'temporary' === $code && (int) $j['attempts'] < (int) Settings::get()['retries'] ) {
@@ -155,7 +216,7 @@ final class Queue {
 						)
 					); }
 			} else {
-				self::finish( $j, 'draft', $r, (int) $r['post_id'] ); }
+				self::finish( $j, $is_smart ? 'completed' : 'draft', $r, (int) $r['post_id'] ); }
 		} catch ( \Throwable $e ) {
 			Settings::log( 'worker_error', 'unexpected_error_review_usage' ); } finally {
 			$lock->release(); }
@@ -186,6 +247,8 @@ final class Queue {
 				array( 'id' => $id )
 			);
 			self::plan_status( (int) $j['plan_id'], $status );
+			if ( 'rejected' === $status ) {
+				self::retire( $id ); }
 			Settings::log( $action, 'editor_action', $id );
 			return true;
 		} finally {

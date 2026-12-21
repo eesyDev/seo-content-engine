@@ -8,14 +8,14 @@ use SEOContentEngine\Security\Lock;
 
 defined( 'ABSPATH' ) || exit;
 final class SmartPlanner {
-	public static function propose( array $rows ): array|\WP_Error {
+	public static function propose( array $rows, bool $already_locked = false, int $job_id = 0 ): array|\WP_Error {
 		$s = Settings::get();
 		if ( ! $s['consent'] || ! Settings::key() || ! $s['model'] ) {
 			return new \WP_Error( 'configuration', 'Configure AI, verified prices and data transfer consent before Smart planning.' ); }
-		if ( ! get_option( 'sce_scan_complete' ) || get_option( 'sce_scan_active' ) ) {
+		if ( ! get_option( 'sce_scan_complete' ) ) {
 			return new \WP_Error( 'inventory', 'Complete inventory before Smart planning.' ); }
 		$lock = new Lock();
-		if ( ! $lock->acquire() ) {
+		if ( ! $already_locked && ! $lock->acquire() ) {
 			return new \WP_Error( 'busy', 'Worker is active. Try Smart planning after it finishes.' ); }
 		try {
 			$inputs    = array();
@@ -45,11 +45,14 @@ final class SmartPlanner {
 			);
 			if ( strlen( $system . $user ) > 60000 ) {
 				return new \WP_Error( 'size', 'Smart planning context exceeds 60KB. Reduce the batch/profile.' ); }
-			$reservation = Budget::reserve( 0, strlen( $system . $user ) );
+			if ( ! \SEOContentEngine\Core\Runtime::ready() ) {
+				return new \WP_Error( 'runtime_budget', 'Not enough worker runtime remains. Use CLI cron.' ); }
+			$reservation = Budget::reserve( $job_id, strlen( $system . $user ) );
 			if ( is_wp_error( $reservation ) ) {
 				return $reservation; }
 			$response = Registry::current()->generate( $system, $user );
 			if ( is_wp_error( $response ) ) {
+				Budget::failed( $reservation, $response );
 				return $response; }
 			Budget::settle( $reservation, $response, $s );
 			$result = json_decode( $response['content'], true );
@@ -86,6 +89,8 @@ final class SmartPlanner {
 			Settings::log( 'smart_plan', 'intent_groups_proposed' );
 			return $plan;
 		} finally {
-			$lock->release(); }
+			if ( ! $already_locked ) {
+				$lock->release(); }
+		}
 	}
 }

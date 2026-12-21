@@ -132,9 +132,9 @@ final class Admin {
 		echo '<div class="sce-stats">';
 		foreach ( $stats as $label => $v ) {
 			echo '<article><strong>' . sce_escape( $v ) . '</strong><span>' . sce_escape( $label ) . '</span></article>';
-		} echo '</div><section class="sce-panel"><h2>Background processing</h2><p>One job per tick. WP-Cron depends on site traffic. Use a server cron on low-traffic sites. Manual processing may take the configured API timeout.</p>';
+		} echo '</div><section class="sce-panel"><h2>Background processing</h2><p>One job per tick. WP-Cron depends on site traffic. Use a server cron on low-traffic sites. AI work runs outside this admin request.</p>';
 		self::form( 'tick', 'dashboard' );
-		self::button( 'Process one queue / inventory batch' );
+		self::button( 'Request background processing' );
 		echo '</form></section>';
 		$this->jobs();
 		$this->logs( 8 );
@@ -215,7 +215,7 @@ final class Admin {
 		echo '</div>';
 	}
 	private function generate(): void {
-		echo '<section class="sce-panel"><h2>Single / Bulk / Smart</h2><p>Enter one keyword per line or upload UTF-8 CSV (maximum 100 items / 1 MB). Smart makes a paid AI request to infer intents, group keywords and propose editable tasks with inventory overlap warnings. Review inferred intents yourself. Content updates create a separate draft; existing pages are never overwritten.</p>';
+		echo '<section class="sce-panel"><h2>Single / Bulk / Smart</h2><p>Enter one keyword per line or upload UTF-8 CSV (maximum 100 items / 1 MB). Smart queues a paid background AI request to infer intents, group keywords and propose editable tasks with inventory overlap warnings. Review inferred intents yourself. Content updates create a separate draft; existing pages are never overwritten.</p>';
 		self::form( 'generate', 'generate' );
 		self::select(
 			'mode',
@@ -325,7 +325,7 @@ final class Admin {
 		self::button( 'Start / restart full scan' );
 		echo '</form>';
 		self::form( 'tick', 'inventory' );
-		self::button( 'Process next batch' );
+		self::button( 'Request next background batch' );
 		echo '</form>';
 		$filter = sanitize_key( $_GET['status'] ?? '' );
 		echo '<form method="get"><input type="hidden" name="page" value="sce-inventory">';
@@ -356,13 +356,14 @@ final class Admin {
 		echo '<section class="sce-panel"><h2>Internal linking recommendations</h2><p>Recommendations only. Published content is never modified. Deleted, private, password-protected, noindex, other-language and redirected targets are excluded.</p>';
 		self::form( 'links', 'links' );
 		self::field( 'topic', 'Topic / keyword' );
+		self::field( 'source_id', 'Existing source post ID (optional)', '', 'number' );
 		self::field( 'language', 'Language locale', get_locale() );
 		self::button( 'Find relevant existing pages' );
 		echo '</form>';
 		$data = get_transient( 'sce_links_' . get_current_user_id() );
 		if ( $data ) {
-			$rows = array_map( static fn( $r ) => array( sce_escape( $r['title'] ), '<a href="' . esc_url( $r['url'] ) . '">' . sce_escape( $r['url'] ) . '</a>' ), $data );
-			self::table( array( 'Page', 'Verified URL' ), $rows );
+			$rows = array_map( static fn( $r ) => array( sce_escape( $r['title'] ), '<a href="' . esc_url( $r['url'] ) . '">' . sce_escape( $r['url'] ) . '</a>', sce_escape( $r['verification'] ?? 'local_only' ) ), $data );
+			self::table( array( 'Page', 'URL', 'HTTP verification' ), $rows );
 		} echo '</section>';
 	}
 	private function logs( int $limit = 100 ): void {
@@ -433,12 +434,17 @@ final class Admin {
 			foreach ( Settings::PROFILE as $k ) {
 				$p[ $k ] = sanitize_textarea_field( (string) ( $raw['profile'][ $k ] ?? '' ) );
 			} $p['website'] = esc_url_raw( $p['website'] );
+			$language       = \SEOContentEngine\Core\Language::resolve( $p['language'] );
+			if ( is_wp_error( $language ) ) {
+				return $language; }
+			$p['language'] = $language;
 			if ( strlen( wp_json_encode( $p ) ) > 30000 ) {
 				return new \WP_Error( 'size', 'Profile too large; maximum 30KB.' );
 			} update_option( 'sce_profile', $p, false );
 		} elseif ( 'settings' === $op ) {
-			$s = Settings::get();
-			$d = $raw['settings'] ?? array();
+			$s                       = Settings::get();
+			$previous_index_settings = array( $s['post_types'], $s['excluded_ids'] );
+			$d                       = $raw['settings'] ?? array();
 			foreach ( array( 'model', 'provider', 'excluded_ids' ) as $k ) {
 				$s[ $k ] = sanitize_text_field( $d[ $k ] ?? '' ); }
 			if ( ! isset( Registry::all()[ $s['provider'] ] ) ) {
@@ -453,7 +459,8 @@ final class Admin {
 			update_option( 'sce_settings', $s, false );
 			if ( ! empty( $raw['api_key'] ) ) {
 				update_option( 'sce_api_key', sanitize_text_field( $raw['api_key'] ), false ); }
-			Inventory::start();
+			if ( array( $s['post_types'], $s['excluded_ids'] ) !== $previous_index_settings ) {
+				Inventory::start(); }
 		} elseif ( 'templates' === $op ) {
 			$t = json_decode( $raw['templates'] ?? '', true );
 			if ( ! is_array( $t ) || ! $t || count( $t ) > 30 || strlen( $raw['templates'] ) > 20000 ) {
@@ -489,19 +496,33 @@ final class Admin {
 			exit;
 		} elseif ( 'scan' === $op ) {
 			Inventory::start();
-			return 'Scan started; background or manual batches process 25 posts at a time.';
+			return 'Scan started; background or manual batches process 100 eligible posts at a time.';
 		} elseif ( 'tick' === $op ) {
-			Queue::tick();
-			return 'Processing tick completed. Review queue status.';
+			if ( ! wp_next_scheduled( 'sce_manual_tick' ) ) {
+				wp_schedule_single_event( time(), 'sce_manual_tick' ); }
+			if ( function_exists( 'spawn_cron' ) ) {
+				spawn_cron(); }
+			return 'Background processing requested. Review queue status; no AI request runs in this admin action.';
 		} elseif ( 'job' === $op ) {
 			$a = sanitize_key( $raw['job_action'] ?? '' );
 			if ( ! in_array( $a, array( 'retry', 'acknowledge', 'cancel' ), true ) ) {
 				return new \WP_Error( 'action', 'Unknown action.' );
 			} return Queue::action( absint( $raw['id'] ?? 0 ), $a );
 		} elseif ( 'links' === $op ) {
-			$links = Engine::suggest( sanitize_text_field( $raw['topic'] ?? '' ), sanitize_text_field( $raw['language'] ?? get_locale() ) );
+			$source_id = absint( $raw['source_id'] ?? 0 );
+			$topic     = sanitize_text_field( $raw['topic'] ?? '' );
+			$language  = \SEOContentEngine\Core\Language::resolve( sanitize_text_field( $raw['language'] ?? get_locale() ) );
+			if ( is_wp_error( $language ) ) {
+				return $language; }
+			if ( $source_id ) {
+				$source = get_post( $source_id );
+				if ( ! $source || ! current_user_can( 'edit_post', $source_id ) ) {
+					return new \WP_Error( 'source', 'Select an accessible source publication.' );
+				} $topic  = $source->post_title . ' ' . get_post_meta( $source_id, '_sce_primary_keyword', true );
+				$language = Settings::language( $source_id ); }
+			$links = Engine::suggest( $topic, $language, '', $source_id );
 			set_transient( 'sce_links_' . get_current_user_id(), $links, 300 );
-			return count( $links ) . ' verified recommendations.';
+			return count( $links ) . ' recommendations. WordPress status checked locally; HTTP checks run separately. Unchecked or unreachable status is shown explicitly.';
 		} elseif ( 'edit_plan' === $op ) {
 			$id     = absint( $raw['id'] ?? 0 );
 			$t      = Schema::table( 'content_plan' );
@@ -572,12 +593,10 @@ final class Admin {
 			if ( 'single' === $mode && count( $rows ) !== 1 ) {
 				return new \WP_Error( 'single', 'Single mode requires exactly one row.' ); }
 			if ( 'smart' === $mode ) {
-				if ( ! get_option( 'sce_scan_complete' ) ) {
-					return new \WP_Error( 'inventory', 'Complete inventory before smart planning.' );
-				} $rows = \SEOContentEngine\Content\SmartPlanner::propose( $rows );
-				if ( is_wp_error( $rows ) ) {
-					return $rows; }
+				$id = Queue::enqueue_smart( $rows );
+				return is_wp_error( $id ) ? $id : 'Smart planning queued as job #' . $id . '. AI runs in the background; review the proposed ideas in Content Planner.';
 			}
+
 			$n      = 0;
 			$errors = array();
 			foreach ( $rows as $d ) {

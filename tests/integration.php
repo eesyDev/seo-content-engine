@@ -75,11 +75,11 @@ $mock          = function ( $pre, $args, $url ) use ( &$mode, &$calls, &$mock_no
 		++$calls;
 		if ( $mode === 'timeout' ) {
 			return new WP_Error( 'http_request_failed', 'do-not-log-this-secret' );}
-		if ( $mode === 'bad_key' ) {
+		if ( in_array( $mode, array( 'bad_key', 'bad_request' ), true ) ) {
 			return array(
 				'headers'  => array(),
 				'body'     => 'secret-remote-body',
-				'response' => array( 'code' => 401 ),
+				'response' => array( 'code' => $mode === 'bad_request' ? 400 : 401 ),
 			);}
 		if ( $mode === 'temporary' ) {
 			return array(
@@ -214,11 +214,14 @@ check( ! Engine::valid( get_permalink( $source ), 'ru_RU' ), 'other language rej
 check( ! Engine::valid( get_permalink( $source ), 'en_US', $source ), 'self link rejected' );
 check( ! Engine::valid( 'https://external.example/x', 'en_US' ), 'external URL rejected' );
 $mock_noindex = true;
+update_option( 'sce_link_pending', array( $source => $source ), false ); Engine::verify_next();
 check( ! Engine::valid( get_permalink( $source ), 'en_US' ), 'rendered noindex rejected' );
 $mock_noindex  = false;
 $mock_redirect = true;
+update_option( 'sce_link_pending', array( $source => $source ), false ); Engine::verify_next();
 check( ! Engine::valid( get_permalink( $source ), 'en_US' ), 'redirect rejected' );
 $mock_redirect = false;
+update_option( 'sce_link_pending', array( $source => $source ), false ); Engine::verify_next();
 update_post_meta( $source, '_sce_excluded', 1 );
 check( ! Engine::valid( get_permalink( $source ), 'en_US' ), 'excluded source rejected' );
 delete_post_meta( $source, '_sce_excluded' );
@@ -277,7 +280,7 @@ foreach ( array( 'invalid_json', 'bad_key', 'timeout' ) as $case ) {
 	$failed[ $case ] = $x;
 	check( job( $x )['status'] === 'failed', $case . ' fails safely' );
 	check( ! (int) job( $x )['post_id'], $case . ' creates no post' );}
-check( (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Schema::table( 'usage' ) . " WHERE state='reserved'" ) >= 2, 'unknown charges stay reserved' );
+check( (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Schema::table( 'usage' ) . " WHERE state='reserved'" ) >= 1, 'unknown charges stay reserved' );
 $mode = 'temporary';
 $temp = Queue::enqueue( Planner::clean( array( 'keyword' => 'transient server failure' ) ) );
 Queue::tick();

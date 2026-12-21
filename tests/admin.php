@@ -17,7 +17,8 @@ add_filter( 'pre_http_request', static function( $pre, $args, $url ) {
  return array( 'headers' => array(), 'response' => array( 'code' => 200 ), 'body' => wp_json_encode( array( 'choices' => array( array( 'message' => array( 'content' => wp_json_encode( array( 'groups' => $groups ) ) ) ) ), 'usage' => array( 'prompt_tokens' => 200, 'completion_tokens' => 300 ) ) ) );
 }, 10, 3 );
 $r = $dispatch->invoke( $admin, 'generate', array( 'mode' => 'smart', 'keywords' => "admin lexical group\nadmin lexical group example\nother idea", 'topic' => '', 'language' => 'en_US' ) );
-verify( ! is_wp_error( $r ), 'Smart proposals prepared through admin service' );
+verify( ! is_wp_error( $r ) && str_contains( $r, 'queued' ), 'Smart admin queues background work' );
+\SEOContentEngine\Scheduler\Queue::tick();
 foreach ( array( 'dashboard', 'planner', 'generate', 'inventory', 'links', 'settings', 'logs' ) as $page ) {
  $_GET = array( 'page' => 'sce-' . $page ); ob_start(); $admin->render(); $html = ob_get_clean();
  verify( str_contains( $html, 'SEO CONTENT ENGINE' ), 'Rendered ' . $page );

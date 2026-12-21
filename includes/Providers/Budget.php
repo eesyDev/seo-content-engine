@@ -35,6 +35,20 @@ final class Budget {
 		);
 		return $ok ? (int) $wpdb->insert_id : new \WP_Error( 'database', 'Unable to reserve budget.' );
 	}
+	public static function failed( int $id, \WP_Error $error ): void {
+		$data = $error->get_error_data();
+		if ( is_array( $data ) && 'none' === ( $data['charge'] ?? '' ) ) {
+			global $wpdb;
+			$wpdb->update(
+				Schema::table( 'usage' ),
+				array(
+					'state'    => 'not_charged',
+					'reserved' => 0,
+					'cost'     => 0,
+				),
+				array( 'id' => $id )
+			); }
+	}
 	public static function settle( int $id, array $r, array $s ): void {
 		global $wpdb;
 		$wpdb->update(

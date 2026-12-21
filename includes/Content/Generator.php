@@ -13,10 +13,15 @@ final class Generator {
 		$profile = Settings::profile();
 		if ( ! $s['consent'] || ! Settings::key() || ! $s['model'] || empty( $profile['description'] ) || empty( $profile['cta'] ) ) {
 			return new \WP_Error( 'configuration', 'Configure profile, CTA, model, API key and data transfer consent.' ); }
-		if ( ! get_option( 'sce_scan_complete' ) || get_option( 'sce_scan_active' ) ) {
+		if ( ! get_option( 'sce_scan_complete' ) ) {
 			return new \WP_Error( 'inventory', 'Complete inventory scan first.' ); }
 		if ( ! class_exists( '\DOMDocument' ) || ! function_exists( 'mb_strlen' ) ) {
 			return new \WP_Error( 'extensions', 'PHP DOM and mbstring extensions are required.' ); }
+		$p['language'] = \SEOContentEngine\Core\Language::resolve( $p['language'] );
+		if ( is_wp_error( $p['language'] ) ) {
+			return $p['language']; }
+		if ( ! \SEOContentEngine\Core\Runtime::ready() ) {
+			return new \WP_Error( 'runtime_budget', 'Not enough worker runtime remains. Use CLI cron.' ); }
 		$candidates = Inventory::candidates( $p['topic'] . ' ' . $p['keyword'], $p['language'] );
 		$report     = Overlap::report( $candidates );
 		if ( ! empty( $report ) && 'high' === $report[0]['level'] && empty( $p['overlap_ack'] ) ) {
@@ -40,6 +45,7 @@ final class Generator {
 			return $reservation; }
 		$r = Registry::current()->generate( $system, $user );
 		if ( is_wp_error( $r ) ) {
+			Budget::failed( $reservation, $r );
 			return $r; }
 		Budget::settle( $reservation, $r, $s );
 		$d = Validator::validate( $r['content'], $links, $p, $profile );
@@ -57,7 +63,11 @@ final class Generator {
 					)
 				)
 			); }
-		// Recheck link eligibility immediately before saving; no edits to existing publications.
+		foreach ( $links as $link ) {
+			if ( 'verified' !== $link['verification'] ) {
+				$d['warnings'][] = 'Internal URL checked against WordPress only; HTTP status is ' . $link['verification'] . ': ' . $link['url']; }
+		}
+		// Recheck local link eligibility immediately before saving; no edits to existing publications.
 		foreach ( array_unique( array_merge( $d['_used_links'], array_column( $d['internal_links'], 'url' ) ) ) as $url ) {
 			if ( ! Engine::valid( $url, $p['language'] ) ) {
 				return new \WP_Error( 'link_changed', 'A recommended link is no longer eligible.' ); }
