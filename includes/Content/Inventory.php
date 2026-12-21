@@ -13,7 +13,7 @@ final class Inventory {
 		global $wpdb;
 		$wpdb->delete( Schema::table( 'content_inventory' ), array( 'post_id' => $id ) ); }
 	public static function meta_changed( $meta, $id, $key, $value ): void {
-		if ( preg_match( '/^(?:_yoast_wpseo_|rank_math_|_sce_excluded|_sce_intent|_sce_primary_keyword)/', $key ) ) {
+		if ( preg_match( '/^(?:_yoast_wpseo_|rank_math_|_sce_excluded|_sce_intent|_sce_primary_keyword|_sce_language)/', $key ) ) {
 			self::saved( (int) $id, get_post( $id ), true ); }
 	}
 	public static function saved( int $id, $post, bool $update ): void {

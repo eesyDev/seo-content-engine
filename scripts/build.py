@@ -7,7 +7,7 @@ import hashlib
 root = Path(__file__).resolve().parents[1]
 dist = root / 'dist'
 dist.mkdir(exist_ok=True)
-archive = dist / 'seo-content-engine-0.1.0.zip'
+archive = dist / 'seo-content-engine-0.1.1.zip'
 paths = [root / p for p in ('seo-content-engine.php', 'uninstall.php', 'readme.txt', 'README.md', 'CHANGELOG.md', 'LICENSE')]
 for folder in ('includes', 'assets', 'languages', 'templates'):
     paths.extend(p for p in (root / folder).rglob('*') if p.is_file())

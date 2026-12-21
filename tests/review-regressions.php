@@ -69,7 +69,9 @@ $first_attempt = Queue::enqueue( $renewable ); Queue::action( $first_attempt, 'c
 check( is_int( $second_attempt ) && $second_attempt !== $first_attempt, 'cancelled keyword can be queued again' );
 check( is_wp_error( Queue::enqueue( $renewable ) ), 'active duplicate remains blocked' );
 $trash_draft = wp_insert_post( array( 'post_title' => 'Disposable generated draft', 'post_status' => 'draft', 'meta_input' => array( '_sce_job_id' => $second_attempt, '_sce_test_fixture' => 1 ) ) );
-$wpdb->update( Schema::table( 'generation_jobs' ), array( 'status' => 'draft', 'post_id' => $trash_draft ), array( 'id' => $second_attempt ) ); wp_trash_post( $trash_draft );
+$wpdb->update( Schema::table( 'generation_jobs' ), array( 'status' => 'draft', 'post_id' => $trash_draft ), array( 'id' => $second_attempt ) ); $copied_draft = wp_insert_post( array( 'post_title' => 'Duplicate metadata fixture', 'post_status' => 'draft', 'meta_input' => array( '_sce_job_id' => $second_attempt, '_sce_test_fixture' => 1 ) ) );
+wp_delete_post( $copied_draft, true ); check( is_wp_error( Queue::enqueue( $renewable ) ), 'deleting a copied job marker cannot release the original job' );
+wp_trash_post( $trash_draft );
 $third_attempt = Queue::enqueue( $renewable );
 check( is_int( $third_attempt ), 'trashed generated draft releases keyword' ); Queue::action( $third_attempt, 'cancel' );
 check( 'not_charged' === $wpdb->get_var( $wpdb->prepare( 'SELECT state FROM %i WHERE job_id=%d ORDER BY id DESC LIMIT 1', Schema::table( 'usage' ), $failed['bad_key'] ) ), 'HTTP 401 releases reserved spend' );
@@ -103,7 +105,9 @@ ini_set( 'max_execution_time', '30' ); $_SERVER['REQUEST_TIME_FLOAT'] = microtim
 check( Runtime::timeout( 180 ) <= 22, 'HTTP timeout leaves worker cleanup time within 30 second PHP limit' );
 $_SERVER['REQUEST_TIME_FLOAT'] = microtime( true ) - 27;
 check( ! Runtime::ready(), 'worker refuses paid request without remaining execution budget' );
-ini_set( 'max_execution_time', $old_limit ); $_SERVER['REQUEST_TIME_FLOAT'] = $old_started;
+$runtime_waiter = Queue::enqueue( Planner::clean( array( 'keyword' => 'wait for worker runtime' ) ) ); $runtime_calls = $calls; Queue::tick();
+check( 'queued' === job( $runtime_waiter )['status'] && $calls === $runtime_calls, 'insufficient runtime leaves job queued without making a paid request' );
+ini_set( 'max_execution_time', $old_limit ); $_SERVER['REQUEST_TIME_FLOAT'] = $old_started; Queue::action( $runtime_waiter, 'cancel' );
 global $wp_filter; $saved_intervals = $wp_filter['cron_schedules'] ?? null; unset( $wp_filter['cron_schedules'] ); Plugin::deactivate(); Plugin::activate();
 check( (bool) wp_next_scheduled( 'sce_tick' ) && (bool) wp_next_scheduled( 'sce_link_tick' ), 'activation registers its own intervals before scheduling' );
 if ( $saved_intervals ) { $wp_filter['cron_schedules'] = $saved_intervals; }

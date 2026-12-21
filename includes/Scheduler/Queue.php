@@ -60,7 +60,11 @@ final class Queue {
 	public static function deleted( int $post_id ): void {
 		$id = (int) get_post_meta( $post_id, '_sce_job_id', true );
 		if ( $id ) {
-			self::retire( $id ); }
+			global $wpdb;
+			$owned_post = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT post_id FROM %i WHERE id=%d', Schema::table( 'generation_jobs' ), $id ) );
+			if ( $owned_post === $post_id ) {
+				self::retire( $id ); }
+		}
 	}
 	public static function enqueue_smart( array $rows ): int|\WP_Error {
 		$payload = array(
@@ -167,6 +171,8 @@ final class Queue {
 				if ( ! get_option( 'sce_scan_complete' ) ) {
 					return; }
 			}
+			if ( ! \SEOContentEngine\Core\Runtime::ready() ) {
+				return; }
 			$j = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM %i WHERE status = 'queued' AND available_at <= %s ORDER BY id LIMIT 1", $t, current_time( 'mysql', true ) ), ARRAY_A );
 			if ( ! $j ) {
 				return; }

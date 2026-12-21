@@ -44,13 +44,13 @@ jobs:
           wp core install --path=/tmp/sce-wp --url=http://localhost --title='Disposable plugin tests' --admin_user=sce_admin --admin_email=editor@example.org --admin_password='local-test-only-2389' --skip-email
           ln -s "$GITHUB_WORKSPACE" /tmp/sce-wp/wp-content/plugins/seo-content-engine
           wp plugin activate seo-content-engine --path=/tmp/sce-wp
-          SCE_TEST_ALLOW_RESET=1 php tests/integration.php /tmp/sce-wp/wp-load.php
+          SCE_TEST_ALLOW_RESET=1 php tests/review-regressions.php /tmp/sce-wp/wp-load.php
           SCE_TEST_ALLOW_RESET=1 php tests/admin.php /tmp/sce-wp/wp-load.php
           wp plugin install wordpress-seo --activate --path=/tmp/sce-wp
-          SCE_TEST_ALLOW_RESET=1 php tests/integration.php /tmp/sce-wp/wp-load.php
+          SCE_TEST_ALLOW_RESET=1 php tests/review-regressions.php /tmp/sce-wp/wp-load.php
           wp plugin deactivate wordpress-seo --path=/tmp/sce-wp
           wp plugin install seo-by-rank-math --activate --path=/tmp/sce-wp
-          SCE_TEST_ALLOW_RESET=1 php tests/integration.php /tmp/sce-wp/wp-load.php
+          SCE_TEST_ALLOW_RESET=1 php tests/review-regressions.php /tmp/sce-wp/wp-load.php
       - name: Uninstall retention and cleanup
         run: SCE_TEST_ALLOW_RESET=1 php tests/uninstall.php /tmp/sce-wp/wp-load.php
       - run: python3 scripts/build.py

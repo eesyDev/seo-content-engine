@@ -1,51 +1,54 @@
-# Test report — 2026-12-22
+# Review repair report — 0.1.1 — 2026-12-22
 
-Release candidate: 0.1.0. No installation or changes on production sites. Local Git repository with incremental commits; GitHub creation was attempted but CLI network/authentication access was unavailable. No remote CI run is claimed.
+**0.1.0 is superseded.** Its original passing tests missed realistic language aliases, short generic headings, index scale/selection, blocked loopback, cancelled jobs and commercial-link relevance. The original test count was not evidence of production readiness. This release adds direct reproductions of those failures; it is still a staging candidate.
 
-## Executed checks
+## Repairs and explicit boundaries
 
-| Environment / check | Result |
+| Review finding | Change / regression evidence |
 |---|---|
-| WordPress 7.2, PHP 8.4.1, no SEO plugin, SQLite integration 3.2.1 | 87 integration assertions passed |
-| WordPress 7.2, PHP 8.4.1, Yoast SEO 29.1, SQLite | 87 integration assertions passed |
-| WordPress 7.2, PHP 8.4.1, Rank Math 1.0.285, SQLite | 87 integration assertions passed |
-| WordPress 6.4, PHP 8.4.1, no SEO plugin, SQLite | 87 integration assertions passed |
-| Real admin rendering / mutation services / access guards | 30 assertions passed |
-| Pure overlap logic | 11 assertions passed |
-| Retention, explicit uninstall cleanup and reinstall | 3 assertions passed |
-| PHP syntax on plugin/test sources | Passed |
-| WordPress Coding Standards 3.4.1 / PHPCS 3.13.6, project configuration | Passed, no findings |
-| PHPCompatibilityWP, target PHP 8.1+ | Passed static checks; PHP 8.1 runtime not locally available |
-| Composer manifest / locked development dependencies | Valid / installed |
-| ZIP CRC, single-root structure, no vendor/tests/keys | Build verification included |
-| Independent extracted ZIP activation and full workflow | Passed: activation, 87 integration and 30 admin assertions on extracted ZIP / WordPress 6.4 |
+| en/ru/en-US fail exact locale comparisons | Central locale resolver used by profile, planner, candidate queries, link eligibility and queued generation. Aliases resolve against the site/installed locales; ambiguous base codes return an error. Tests simulate ru_RU site + ru profile and find candidates/links. |
+| Services / Contact / How to cause high overlap | Jaccard similarity replaces division by shorter length; translated/filterable WP search stopwords are removed. All three exact review examples now remain low; exact substantive topics still match. |
+| Scanning revisions/media/menu; settings restart | SQL filters enabled content types and supported statuses, 100 eligible records per batch. Fixture adds 160 revisions and 60 attachments; these consume no slots. API-only settings saves preserve cursor; changes to types/exclusions restart scan. Completed index remains usable while refreshing. |
+| Blocking self-HTTP and worker timeouts | No HTTP in suggest/valid/generation link paths. Separate worker checks one URL with a two-second timeout; exposes local_only/unreachable rather than silently dropping blocked staging URLs. Known redirect/noindex/missing cached states are excluded. Provider request timeout is capped by remaining PHP runtime with eight-second cleanup headroom; insufficient runtime leaves work queued without a paid request. Long models still need CLI cron/appropriate hosting. |
+| Keyword uniqueness forever | Cancel/trash/delete retires the active fingerprint while preserving history. Active duplicates still blocked. Deleting a copy containing the original job marker cannot release the original job. |
+| Unrelated commercial URLs dominate | Topical relevance is mandatory; modest priority boosts only after that gate, maximum two configured targets in five slots. Tests cover six irrelevant commercial pages and five relevant configured targets competing with related articles. |
+| Rank Math empty robots cast | Missing post directives fall back to enabled type override or global robots. Explicit type/global noindex regression tests run with real Rank Math. |
+| HTTP 400/401 consume budget | Definite 400/401 response releases reservation (state not_charged, zero cost). Transport/uncertain errors retain reservations. |
+| Paid response rejected for brackets/slash | Ordinary [1] and bracketed notes accepted, registered executable shortcodes rejected. Allowlisted trailing-slash variant is rewritten to canonical target. Query parameters remain significant. |
+| Cron interval absent during activation | Activation registers interval itself before scheduling, tested after removing all interval callbacks. |
+| False sanitization warning | Warn only if the HTML allowlist removed markup, not DOM formatting changes. |
+| Composer typo | eezydev vendor name; lock content hash refreshed through Composer's own Locker API without dependency changes. |
+| Existing-post recommendations | Internal Linking accepts source post ID, uses its topic/language and excludes self-links, without writing its content. |
+| Missing existing-post intent | Explicit unknown instead of empty string; administrator may confirm intent in inventory, changing metadata only. Automatic classification of all existing posts is still not implemented. |
+| Smart runs inside admin request | Admin creates a queue job with zero paid calls. Worker performs planning under the same lock/budget rules and saves editable ideas; no articles are automatically generated. |
 
-Integration tests invoke the real WordPress APIs/database, standard post creation, real installed SEO plugins and the OpenAI HTTP adapter. `pre_http_request` returns controlled provider responses and target URL checks: **no paid OpenAI request was made**. Model quality flags in test fixtures are not evidence of real-model editorial quality. English and Russian drafts tested; no guarantee for every language/model.
+## Executed local checks
 
-Coverage includes: inventory Posts/Pages/CPTs, batch completion, private/draft/other-language/self/excluded/noindex/redirect URL rejection, prompt normalization, duplicate queue prevention, concurrent worker exclusion, successful draft/metadata/review creation, canonical preservation, unchanged source content, usage and budget limits, absent prices, bad key, transport timeout, invalid JSON, temporary retries, retained uncertain reservations, lexical and AI overlap pauses/acknowledgement, cancellation, interrupted worker/draft recovery, CSV/Smart grouping, AI intent classification, exact keyword/locale coverage and invented/omitted/repeated Smart keyword rejection, unsafe HTML, invented URLs, unverified prices, forbidden claims, repeated headings, language flags, invisible FAQ, mandatory fields, REST permissions, invalid nonces, deactivation/reactivation, secret-free logs, schema preview, explicit editor publication status synchronization.
+WordPress APIs/database and real installed SEO plugins are used. HTTP responses for AI and target checks are controlled through pre_http_request; **no real paid AI request was made**.
 
-Admin tests check all seven real screens, nonces on mutation forms, selectable plan rows, absence of the API key in rendered HTML, bulk queueing, template validation and actual handler denial for anonymous/invalid-nonce requests. DOM/markup checks were executed; interactive browser screenshots/form submissions were not possible because browser access was unavailable and the sandbox refused a local listening socket.
+| Configuration | Result |
+|---|---|
+| WordPress 7.2 / PHP 8.4.1 / Yoast 29.1 / SQLite 3.2.1 | 87 base + 37 review regression assertions |
+| WordPress 7.2 / PHP 8.4.1 / Rank Math 1.0.285 / SQLite | 87 base + 39 review regression assertions (includes two Rank Math-specific checks) |
+| WordPress 7.2 / PHP 8.4.1 / no SEO plugin / SQLite | 87 base + 37 review regression assertions |
+| WordPress 6.4 / PHP 8.4.1 / extracted independent ZIP / SQLite | 87 base + 37 review regression assertions |
+| Real admin screens, mutation services, nonce/capability guards | 30 assertions |
+| Pure overlap logic including review examples | 15 assertions |
+| Retention/uninstall/reinstall | 3 assertions |
+| Project WordPress coding standard; PHP 8.1+ static compatibility; PHP syntax; Composer manifest/lock | Checked separately |
 
-WP-CLI bundled dependencies and WordPress 6.4 emit PHP 8.4 deprecation notices; these are distinct from plugin errors. Early test failures were corrected before the final pass (plain permalinks, checkbox allowlist, prepared identifier queries and a test variable colliding with WordPress global `$id`).
+The package is tested from an extracted ZIP without runtime vendor dependencies. UI tests inspect real server-rendered forms and DOM; they are not an interactive browser acceptance run. WP-CLI and WP 6.4 emit their own PHP 8.4 deprecations.
 
-## Known limitations / release gates
+## Not verified / release gates
 
-- **Real provider connectivity and generation remain unverified.** Test on staging with an authorized key, a compatible model, verified prices and a small spend limit. Some models do not support this Chat Completions JSON-object request shape.
-- **MySQL/MariaDB and PHP 8.1/8.2 runtime validation remain pending.** Included GitHub Actions matrix provisions MySQL 8.0 and tests PHP 8.1/8.2/8.4; it has not run remotely. SQLite is a useful functional test, not a substitute for the production database matrix.
-- Live-site PHP/full plugin inventories are unverified. Theme independence is an architectural boundary (no theme-specific runtime code); compatibility with every theme/SEO extension cannot be inferred from local tests.
-- WPML/Polylang APIs are integrated but their real multilingual runtimes were not installed/tested here. Without one, locale metadata is retained but WP does not gain multilingual routing.
-- Cannibalization assessment is lexical comparison plus AI review of shortlisted titles/H1/keywords/intents. No embeddings, existing body transfer, search volume or GSC evidence. Smart infers intent through AI and validates exact keyword coverage; editors must verify those inferences and topic groups. Planning is a paid synchronous request; article generation remains in the background queue.
-- Existing builder/PHP-template content is not rendered/extracted automatically. Core post body stays local, with a short inventory summary; use an extraction filter for nonstandard storage.
-- Factual accuracy, original research, company claims, every price format, language and intent cannot be guaranteed by heuristics or the generating model. Human review is mandatory. The price detector recognizes common formats, not a complete financial fact verifier.
-- Safe internal HTTP checks may fail on blocked/private loopback hosts. Such URLs are omitted. Rendered robots inspection is bounded to the first 300KB. Large sites need load testing of shortlist ranking and link checks.
-- Usage is estimated at configured prices; no provider-billing reconciliation. Uncertain charges retain reservations until their accounting period falls outside the current caps; no reconciliation UI. No automatic clearing of ambiguous charges.
-- Queue is serial, max 100 pending jobs, max 100 CSV rows per request. Worker lease is 15 minutes; hosting execution limits and reliable cron must be configured. Cancellation does not abort in-flight HTTP. No log pagination/retention automation yet; admin tables show recent 100–200 rows.
-- Administrator UI is English. There are text-domain hooks for core notices, but full UI translation catalogs are not included.
-- No automatic publishing, content overwrites, redirects, media generation, schema injection, GSC, competitor analysis or advanced analytics. These are intentionally absent, not placeholder UI.
-- Network-wide activation is refused; activate per subsite. Large multisite/network uninstall automation is not supplied.
+- **MySQL/MariaDB has not run locally.** Docker socket access is denied by this execution environment, and no local mysqld was found. SQLite results must not be presented as MySQL results. GitHub CI provisions MySQL 8.0 and now runs the review regressions; no remote run is claimed until a repository/runner is available.
+- **No real API/model acceptance run or live billing verification.** Test with an authorized staging key and a small limit. Some models do not support this JSON Chat Completions contract. Unknown transport charges remain conservatively reserved; there is no billing reconciliation UI.
+- **No interactive browser run, PHP 8.1/8.2 runtime run or real WPML/Polylang run.** Those remain staging/CI checks. Admin UI remains English.
+- **No 5000-eligible-post performance benchmark.** SQL exclusion is tested with revision/media noise; large-site DB query/cron load still needs measurement. Candidate ranking streams the inventory; it is not an indexed semantic search engine.
+- **Unknown HTTP status is not a guarantee of a working URL.** local_only means the target matches local published WP records; unreachable includes Basic Auth/network restrictions. Cached known bad targets are excluded. Editors must review unverified links; first-pass unknown targets may not yet reflect redirects/rendered robots. Checks inspect at most 300KB and cache for 12 hours, invalidated by URL/post-modified/SEO signature.
+- **Runtime headroom cannot override an external FPM/proxy hard timeout.** CLI cron is required when hosting/model latency exceeds the available budget. Interrupted external calls may genuinely incur charges; those reservations cannot safely be cleared automatically.
+- **Similarity and AI review cannot prove search cannibalization or factual accuracy.** No GSC/embeddings or existing-body transfer. Human factual, intent and language review remains mandatory. Price/claim checks are heuristic.
+- Inventory reads standard post_content and exposed SEO data; PHP template/builder data requires an extraction adapter. No themes/Core are modified.
+- No automatic publishing, content replacement, redirects, schema injection, image generation, GSC or advanced analytics. Network-wide activation remains unsupported.
 
-Coding standard policy: WordPress-Core with documented module filename/short-ternary exceptions; the escaping helper is registered with the scanner. Read-only GET filters do not require mutation nonces. Private dispatch consumes only requests already checked by the handler; uploaded temporary paths are validated with `is_uploaded_file` before parsing. Full WordPress-Docs documentation coverage is not claimed.
-
-## Next phase
-
-Run the included MySQL CI; complete a browser/staging acceptance run with real API and each target multilingual/SEO configuration. Then consider cost reconciliation/retention UI, improved semantic planning and the requested GSC/refresh modules. Production installation still requires explicit user approval.
+Production installation has not been authorized or performed. Existing published content is untouched. Original and repair work are preserved in incremental local Git commits on fix/review-0.1.1.

@@ -1,6 +1,6 @@
 # SEO Content Engine
 
-Standalone WordPress plugin for an editorial workflow: inventory → plan → AI draft → human review. No theme dependency, bundled company profiles, fixed niche, domain, country or content language. Version **0.1.0**; staging candidate, not yet certified for production.
+Standalone WordPress plugin for an editorial workflow: inventory → plan → AI draft → human review. No theme dependency, bundled company profiles, fixed niche, domain, country or content language. Version **0.1.1**; staging candidate, not yet certified for production.
 
 ## Requirements
 
@@ -10,9 +10,9 @@ Standalone WordPress plugin for an editorial workflow: inventory → plan → AI
 
 ## Install and generate
 
-1. Upload `seo-content-engine-0.1.0.zip` in Plugins → Add New → Upload, then activate on a staging site.
+1. Upload `seo-content-engine-0.1.1.zip` in Plugins → Add New → Upload, then activate on a staging site.
 2. Open **SEO Content Engine → Settings**. Fill the business profile with verified facts, real CTA and the site language locale. Website/language default to this installation.
-3. Configure key, provider/model, token limit and prices in USD per million input/output tokens. Set positive daily/monthly limits. Verify current provider prices; model names and prices are deliberately not embedded in the plugin.
+3. Configure key, provider/model, token limit and prices in USD per million input/output tokens. Set positive daily/monthly limits. Base language codes resolve against the site/installed locales; ambiguous codes return a visible error. Verify current provider prices; model names and prices are deliberately not embedded in the plugin.
 4. Review the data transfer description and enable consent. Use **Test Connection** to verify credentials/model access without a content generation charge.
 5. Complete **Content Inventory** using the background worker or manual batches. Select public CPTs and exclusions in Settings. Initial and save-triggered indexing are local.
 6. **Generate Content**: Single (one keyword), Bulk (up to 100 keywords or CSV), or Smart (paid AI intent grouping; editable ideas, article drafts after queue approval). Choose language, intent, type and template.
@@ -35,7 +35,7 @@ define( 'SCE_OPENAI_API_KEY', getenv( 'SCE_OPENAI_API_KEY' ) ?: '' );
 
 Alternatively set the environment variable directly or enter a server-stored key in Settings. Precedence: constant → environment → non-autoloaded option. Keys are never returned to browser fields, export or plugin activity logs. The option is protected by WordPress administrator/database access; it is not an encrypted secrets vault. Remove it from Settings when using infrastructure secret management.
 
-OpenAI calls use a fixed HTTPS endpoint, server-side authorization and `store:false`. Other provider implementations can register through `sce_providers`; changing models does not change content logic. Anthropic and Gemini are not bundled adapters in 0.1.0.
+OpenAI calls use a fixed HTTPS endpoint, server-side authorization and `store:false`. Other provider implementations can register through `sce_providers`; changing models does not change content logic. Anthropic and Gemini are not bundled adapters in 0.1.1.
 
 ### Bulk CSV
 
@@ -45,25 +45,27 @@ UTF-8, comma-delimited, header required, maximum 100 rows / 1 MB. `keyword` is r
 keyword,topic,secondary_keywords,intent,content_type,language,country,city,target_url,priority,planned_at,estimated_cost,audience,words,instructions,template,post_type
 ```
 
-Intents: `informational`, `commercial`, `transactional`, `navigational`. Content types are listed in the form. `target_url` must resolve to an existing local post. Dates are UTC editorial targets, not scheduled publication. Smart makes a separately budgeted AI request to infer intent and cluster exact input keywords by meaning/language. It checks inventory and proposes editable ideas without generating articles. The returned plan must cover all input keywords exactly once. It is not search-volume research or an autonomous SEO strategy.
+Intents: `informational`, `commercial`, `transactional`, `navigational`. Content types are listed in the form. `target_url` must resolve to an existing local post. Dates are UTC editorial targets, not scheduled publication. Smart queues a separately budgeted background AI request to infer intent and cluster exact input keywords by meaning/language. It checks inventory and proposes editable ideas without generating articles. The returned plan must cover all input keywords exactly once. It is not search-volume research or an autonomous SEO strategy.
 
 ### Queue and spending
 
-One serial job per minute. WP-Cron relies on traffic. On low-traffic installations configure an ordinary server cron, for example:
+One serial job per tick, with a separate bounded link-health worker. WP-Cron relies on traffic. On low-traffic installations configure an ordinary server cron, for example:
 
 ```cron
 * * * * * cd /path/to/wordpress && wp cron event run --due-now --quiet
 ```
 
-Manual processing is available on Dashboard. Hosting PHP execution limits must accommodate request timeout plus link checks; use CLI cron for longer requests. Cancellation applies to waiting/failed/review jobs, not an in-flight HTTP request. Maximum 100 pending jobs.
+Dashboard can request a background tick; its POST action does not execute paid work. Provider timeouts are bounded by the remaining PHP execution limit with eight seconds reserved for cleanup. No synchronous loopback checks are included. Use CLI cron/appropriate hosting for models that need longer responses; unknown transport charges still require billing review. Cancellation applies to waiting/failed/review jobs, not an in-flight HTTP request. Maximum 100 pending jobs. Cancelling a job or trashing/deleting its owned draft releases its keyword for a new job; active duplicates remain blocked.
 
-Before each paid attempt, reserve a conservative bound based on UTF-8 input bytes and maximum output tokens. Known usage settles at configured rates. Errors without trustworthy usage retain reservations; temporary HTTP failures can retry with a fresh reservation and bounded backoff. Transport timeouts/interrupted workers require explicit review/retry. Reservations count against UTC day/month limits. Provider billing is authoritative; cached discounts and special model charges are not inferred. Unresolved reservations are deliberately not cleared automatically. Review provider usage before retrying; 0.1.0 has no reconciliation UI.
+Before each paid attempt, reserve a conservative bound based on UTF-8 input bytes and maximum output tokens. Known usage settles at configured rates. Definite OpenAI 400/401 errors release reservations; errors without trustworthy usage retain reservations; temporary HTTP failures can retry with a fresh reservation and bounded backoff. Transport timeouts/interrupted workers require explicit review/retry. Reservations count against UTC day/month limits. Provider billing is authoritative; cached discounts and special model charges are not inferred. Unresolved reservations are deliberately not cleared automatically. Review provider usage before retrying; 0.1.1 has no reconciliation UI.
 
 ### SEO and multilingual operation
 
 Detects Yoast/Rank Math at runtime; writes their title/description/focus keyword metadata on new drafts only. With neither, retains own fields without output. With both active, warns and uses own fields. Does not emit meta tags or schema, and does not change canonical/robots. Existing SEO plugin watchers handle their index updates.
 
 Detects locale per post, supports selecting language per task, sets language through Polylang/WPML APIs when installed, otherwise retains `_sce_language`. Recommendations are restricted to the same locale. WordPress core alone does not add multilingual routing or language switchers. Third-party language plugins require staging interoperability checks. Admin UI is English; localized content is supported.
+
+Internal link recommendations use local WordPress records immediately. HTTP availability/redirect/rendered-robots checks run separately, one URL per tick with a two-second timeout. `local_only` and `unreachable` are explicit review states, not claims of HTTP verification; known redirects/noindex/missing targets are excluded. Only relevant configured URLs receive a modest priority boost, with at most two configured targets in five slots. The Internal Linking screen can select an existing source post, without editing its content.
 
 ### Updates and removal
 
@@ -86,6 +88,7 @@ Run integration tests **only against a disposable local WordPress database**:
 ```sh
 SCE_TEST_ALLOW_RESET=1 php tests/integration.php /path/to/wp-load.php
 SCE_TEST_ALLOW_RESET=1 php tests/admin.php /path/to/wp-load.php
+SCE_TEST_ALLOW_RESET=1 php tests/review-regressions.php /path/to/wp-load.php
 ```
 
 Tests intentionally clear plugin test tables and create test posts. CI provides a PHP/WordPress/MySQL matrix. Build an installation ZIP with `python3 scripts/build.py`. No production deployment workflow is included.
