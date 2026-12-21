@@ -51,6 +51,8 @@ jobs:
           wp plugin deactivate wordpress-seo --path=/tmp/sce-wp
           wp plugin install seo-by-rank-math --activate --path=/tmp/sce-wp
           SCE_TEST_ALLOW_RESET=1 php tests/integration.php /tmp/sce-wp/wp-load.php
+      - name: Uninstall retention and cleanup
+        run: SCE_TEST_ALLOW_RESET=1 php tests/uninstall.php /tmp/sce-wp/wp-load.php
       - run: python3 scripts/build.py
       - uses: actions/upload-artifact@v4
         with:

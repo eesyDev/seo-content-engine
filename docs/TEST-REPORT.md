@@ -6,10 +6,10 @@ Release candidate: 0.1.0. No installation or changes on production sites. Local 
 
 | Environment / check | Result |
 |---|---|
-| WordPress 7.2, PHP 8.4.1, no SEO plugin, SQLite integration 3.2.1 | 79 integration assertions passed |
-| WordPress 7.2, PHP 8.4.1, Yoast SEO 29.1, SQLite | 79 integration assertions passed |
-| WordPress 7.2, PHP 8.4.1, Rank Math 1.0.285, SQLite | 79 integration assertions passed |
-| WordPress 6.4, PHP 8.4.1, no SEO plugin, SQLite | 79 integration assertions passed |
+| WordPress 7.2, PHP 8.4.1, no SEO plugin, SQLite integration 3.2.1 | 87 integration assertions passed |
+| WordPress 7.2, PHP 8.4.1, Yoast SEO 29.1, SQLite | 87 integration assertions passed |
+| WordPress 7.2, PHP 8.4.1, Rank Math 1.0.285, SQLite | 87 integration assertions passed |
+| WordPress 6.4, PHP 8.4.1, no SEO plugin, SQLite | 87 integration assertions passed |
 | Real admin rendering / mutation services / access guards | 30 assertions passed |
 | Pure overlap logic | 11 assertions passed |
 | Retention, explicit uninstall cleanup and reinstall | 3 assertions passed |
@@ -18,11 +18,11 @@ Release candidate: 0.1.0. No installation or changes on production sites. Local 
 | PHPCompatibilityWP, target PHP 8.1+ | Passed static checks; PHP 8.1 runtime not locally available |
 | Composer manifest / locked development dependencies | Valid / installed |
 | ZIP CRC, single-root structure, no vendor/tests/keys | Build verification included |
-| Independent extracted ZIP activation and full workflow | Pending final package smoke test |
+| Independent extracted ZIP activation and full workflow | Passed: activation, 87 integration and 30 admin assertions on extracted ZIP / WordPress 6.4 |
 
 Integration tests invoke the real WordPress APIs/database, standard post creation, real installed SEO plugins and the OpenAI HTTP adapter. `pre_http_request` returns controlled provider responses and target URL checks: **no paid OpenAI request was made**. Model quality flags in test fixtures are not evidence of real-model editorial quality. English and Russian drafts tested; no guarantee for every language/model.
 
-Coverage includes: inventory Posts/Pages/CPTs, batch completion, private/draft/other-language/self/excluded/noindex/redirect URL rejection, prompt normalization, duplicate queue prevention, concurrent worker exclusion, successful draft/metadata/review creation, canonical preservation, unchanged source content, usage and budget limits, absent prices, bad key, transport timeout, invalid JSON, temporary retries, retained uncertain reservations, lexical and AI overlap pauses/acknowledgement, cancellation, interrupted worker/draft recovery, CSV/Smart grouping, unsafe HTML, invented URLs, unverified prices, forbidden claims, repeated headings, language flags, invisible FAQ, mandatory fields, REST permissions, invalid nonces, deactivation/reactivation, secret-free logs, schema preview, explicit editor publication status synchronization.
+Coverage includes: inventory Posts/Pages/CPTs, batch completion, private/draft/other-language/self/excluded/noindex/redirect URL rejection, prompt normalization, duplicate queue prevention, concurrent worker exclusion, successful draft/metadata/review creation, canonical preservation, unchanged source content, usage and budget limits, absent prices, bad key, transport timeout, invalid JSON, temporary retries, retained uncertain reservations, lexical and AI overlap pauses/acknowledgement, cancellation, interrupted worker/draft recovery, CSV/Smart grouping, AI intent classification, exact keyword/locale coverage and invented/omitted/repeated Smart keyword rejection, unsafe HTML, invented URLs, unverified prices, forbidden claims, repeated headings, language flags, invisible FAQ, mandatory fields, REST permissions, invalid nonces, deactivation/reactivation, secret-free logs, schema preview, explicit editor publication status synchronization.
 
 Admin tests check all seven real screens, nonces on mutation forms, selectable plan rows, absence of the API key in rendered HTML, bulk queueing, template validation and actual handler denial for anonymous/invalid-nonce requests. DOM/markup checks were executed; interactive browser screenshots/form submissions were not possible because browser access was unavailable and the sandbox refused a local listening socket.
 
