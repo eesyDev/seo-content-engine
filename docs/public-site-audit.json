@@ -1,0 +1,70 @@
+[
+  {
+    "site": "https://e-frame.us",
+    "lang": [
+      "en-US"
+    ],
+    "generator": [
+      "<meta name=\"generator\" content=\"WordPress 7.2\" />"
+    ],
+    "themes": [
+      "e-frame"
+    ],
+    "plugins": [
+      "*"
+    ],
+    "seo_markers": [
+      "<!-- This site is optimized with the Yoast SEO plugin v29.1 - https://yoast.com/product/yoast-seo-wordpress/ -->",
+      "<!-- / Yoast SEO plugin. -->"
+    ],
+    "schema_scripts": 2,
+    "canonical": [
+      "<link rel=\"canonical\" href=\"https://e-frame.us/\" />"
+    ]
+  },
+  {
+    "site": "https://eezydev.net",
+    "lang": [
+      "ru-RU"
+    ],
+    "generator": [
+      "<meta name=\"generator\" content=\"WordPress 7.2\" />"
+    ],
+    "themes": [
+      "eezy"
+    ],
+    "plugins": [
+      "*",
+      "contact-form-7"
+    ],
+    "seo_markers": [
+      "<!-- SEO от Rank Math - https://rankmath.com/ -->",
+      "<!-- /Rank Math WordPress SEO плагин -->"
+    ],
+    "schema_scripts": 2,
+    "canonical": [
+      "<link rel=\"canonical\" href=\"https://eezydev.net/\" />"
+    ]
+  },
+  {
+    "site": "https://constructiongrowthservicesmiami.com",
+    "lang": [
+      "en-US"
+    ],
+    "generator": [],
+    "themes": [
+      "cgs"
+    ],
+    "plugins": [
+      "*"
+    ],
+    "seo_markers": [
+      "<!-- This site is optimized with the Yoast SEO plugin v29.0 - https://yoast.com/product/yoast-seo-wordpress/ -->",
+      "<!-- / Yoast SEO plugin. -->"
+    ],
+    "schema_scripts": 1,
+    "canonical": [
+      "<link rel=\"canonical\" href=\"https://constructiongrowthservicesmiami.com/\" />"
+    ]
+  }
+]
