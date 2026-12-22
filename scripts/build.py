@@ -3,11 +3,13 @@
 from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 import hashlib
+import re
 
 root = Path(__file__).resolve().parents[1]
 dist = root / 'dist'
 dist.mkdir(exist_ok=True)
-archive = dist / 'seo-content-engine-0.1.1.zip'
+version = re.search(r"'SCE_VERSION', '([^']+)'", (root / 'seo-content-engine.php').read_text()).group(1)
+archive = dist / f'seo-content-engine-{version}.zip'
 paths = [root / p for p in ('seo-content-engine.php', 'uninstall.php', 'readme.txt', 'README.md', 'CHANGELOG.md', 'LICENSE')]
 for folder in ('includes', 'assets', 'languages', 'templates'):
     paths.extend(p for p in (root / folder).rglob('*') if p.is_file())

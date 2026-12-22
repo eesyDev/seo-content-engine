@@ -31,8 +31,17 @@ final class Settings {
 				'language' => get_locale(),
 			)
 		); }
-	public static function key(): string {
-		return defined( 'SCE_OPENAI_API_KEY' ) ? (string) SCE_OPENAI_API_KEY : ( getenv( 'SCE_OPENAI_API_KEY' ) ?: (string) get_option( 'sce_api_key', '' ) );
+	/** Provider => array( wp-config constant / environment variable, stored option ). */
+	public const KEYS = array(
+		'openai'    => array( 'SCE_OPENAI_API_KEY', 'sce_api_key' ),
+		'anthropic' => array( 'SCE_ANTHROPIC_API_KEY', 'sce_anthropic_api_key' ),
+	);
+	public static function key( string $provider = '' ): string {
+		$provider = $provider ?: (string) self::get()['provider'];
+		if ( ! isset( self::KEYS[ $provider ] ) ) {
+			return (string) apply_filters( 'sce_provider_key', '', $provider ); }
+		[ $name, $option ] = self::KEYS[ $provider ];
+		return defined( $name ) ? (string) constant( $name ) : ( getenv( $name ) ?: (string) get_option( $option, '' ) );
 	}
 	public static function types(): array {
 		return array_values( array_intersect( self::get()['post_types'], get_post_types( array( 'public' => true ) ) ) );

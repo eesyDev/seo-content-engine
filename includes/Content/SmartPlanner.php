@@ -55,6 +55,9 @@ final class SmartPlanner {
 				Budget::failed( $reservation, $response );
 				return $response; }
 			Budget::settle( $reservation, $response, $s );
+			$incomplete = Registry::incomplete( $response );
+			if ( $incomplete ) {
+				return $incomplete; }
 			$result = json_decode( $response['content'], true );
 			if ( ! is_array( $result ) || empty( $result['groups'] ) || ! is_array( $result['groups'] ) || count( $result['groups'] ) > 100 ) {
 				return new \WP_Error( 'plan_json', 'AI returned an invalid content plan.' ); }

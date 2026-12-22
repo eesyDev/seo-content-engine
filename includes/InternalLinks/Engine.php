@@ -19,7 +19,7 @@ final class Engine {
 	}
 	private static function signature( int $id ): string {
 		$post = get_post( $id );
-		return hash( 'sha256', get_permalink( $id ) . ( $post->post_modified_gmt ?? '' ) . wp_json_encode( Metadata::read( $id ) ) );
+		return hash( 'sha256', get_permalink( $id ) . ( $post->post_modified_gmt ?? '' ) . wp_json_encode( Metadata::read( $id ) ) . ( get_option( 'blog_public' ) ? '' : 'closed' ) );
 	}
 	public static function valid( string $url, string $language, int $current_id = 0 ): bool {
 		$language = Language::resolve( $language );
@@ -143,7 +143,8 @@ final class Engine {
 			);
 			$code     = is_wp_error( $response ) ? 0 : wp_remote_retrieve_response_code( $response );
 			$state    = 200 === $code ? 'verified' : ( in_array( $code, array( 404, 410 ), true ) ? 'missing' : ( $code >= 300 && $code < 400 ? 'redirect' : 'unreachable' ) );
-			if ( 200 === $code ) {
+			// A staging site closed to search engines prints noindex on every page; that says nothing about this page.
+			if ( 200 === $code && get_option( 'blog_public' ) ) {
 				$body = wp_remote_retrieve_body( $response );
 				if ( str_contains( strtolower( (string) wp_remote_retrieve_header( $response, 'x-robots-tag' ) ), 'noindex' ) || preg_match( '/<meta[^>]+(?:name|http-equiv)=["\x27](?:robots|googlebot)["\x27][^>]*noindex|<meta[^>]+noindex[^>]+(?:name|http-equiv)=["\x27](?:robots|googlebot)["\x27]/i', $body ) ) {
 					$state = 'noindex'; }

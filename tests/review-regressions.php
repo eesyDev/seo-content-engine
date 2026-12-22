@@ -21,6 +21,27 @@ remove_filter( 'locale', $locale_override ); update_option( 'sce_profile', $prio
 check( is_wp_error( Language::resolve( 'zz' ) ), 'unknown base language reports an error' );
 foreach ( array( array( 'website development services miami', 'Services' ), array( 'contact form plugin setup', 'Contact' ), array( 'how to choose a crm', 'How to' ) ) as $pair ) { check( 'low' === Overlap::level( Overlap::similarity( $pair[0], $pair[1] ) ), 'review short-title example: ' . $pair[1] ); }
 check( Overlap::similarity( 'how to', 'how to choose a crm' ) === 0.0, 'translated WordPress stopwords removed' );
+foreach ( array(
+    array( 'website development', 'Website Development Services for Small Businesses in Miami' ),
+    array( 'kaspi pay integration', 'Kaspi Pay integration for WooCommerce online stores' ),
+) as $containment_pair ) {
+    $containment_post = wp_insert_post( array( 'post_title' => $containment_pair[1], 'post_type' => 'page', 'post_status' => 'publish', 'meta_input' => array( '_sce_test_fixture' => 1 ) ) );
+    $containment_brief = Planner::clean( array( 'keyword' => $containment_pair[0], 'language' => 'en' ) );
+    $containment_job = Queue::enqueue( $containment_brief );
+    $containment_calls = $calls;
+    Queue::tick();
+    $containment_result = job( $containment_job );
+    check( 'review' === $containment_result['status'], 'contained topic pauses before generation: ' . $containment_pair[0] );
+    check( $calls === $containment_calls && 0 === (int) $containment_result['post_id'], 'contained topic creates no paid request or draft: ' . $containment_pair[0] );
+    check( 0 === (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE job_id=%d', Schema::table( 'usage' ), $containment_job ) ), 'contained topic reserves no API budget' );
+    $containment_report = json_decode( json_decode( $containment_result['result'], true )['message'], true );
+    check( in_array( $containment_post, array_map( 'intval', array_column( $containment_report, 'post_id' ) ), true ), 'pause identifies the existing long-title page' );
+    Queue::action( $containment_job, 'cancel' );
+}
+foreach ( array( 'website website', 'how to website' ) as $insufficient_topic ) {
+    check( Overlap::level( Overlap::score( $insufficient_topic, array( 'title' => 'Website Services for Small Businesses in Miami', 'h1' => '', 'keywords' => '', 'url' => 'https://example.org/unrelated' ) ) ) !== 'high', 'repeated words or stopwords cannot satisfy two-term containment: ' . $insufficient_topic );
+}
+
 $junk = array();
 for ( $i = 0; $i < 160; ++$i ) { $junk[] = wp_insert_post( array( 'post_title' => 'Ignored revision ' . $i, 'post_type' => 'revision', 'post_status' => 'inherit', 'post_parent' => $regression_ru ) ); }
 for ( $i = 0; $i < 60; ++$i ) { $junk[] = wp_insert_post( array( 'post_title' => 'Ignored media ' . $i, 'post_type' => 'attachment', 'post_status' => 'inherit' ) ); }
@@ -103,10 +124,16 @@ if ( 'rankmath' === \SEOContentEngine\SEO\Metadata::active() ) {
 $old_limit = ini_get( 'max_execution_time' ); $old_started = $_SERVER['REQUEST_TIME_FLOAT'] ?? null;
 ini_set( 'max_execution_time', '30' ); $_SERVER['REQUEST_TIME_FLOAT'] = microtime( true );
 check( Runtime::timeout( 180 ) <= 22, 'HTTP timeout leaves worker cleanup time within 30 second PHP limit' );
+update_option( 'sce_settings', array_merge( Settings::get(), array( 'timeout' => 90 ) ), false );
+check( ! Runtime::ready(), 'a 30 second PHP limit is too short to start a paid article' );
+Runtime::extend();
+check( Runtime::ready() && 90 === Runtime::timeout( 90 ), 'worker extends the PHP limit to the configured timeout' );
+add_filter( 'sce_extend_runtime', '__return_false' ); ini_set( 'max_execution_time', '30' );
 $_SERVER['REQUEST_TIME_FLOAT'] = microtime( true ) - 27;
 check( ! Runtime::ready(), 'worker refuses paid request without remaining execution budget' );
 $runtime_waiter = Queue::enqueue( Planner::clean( array( 'keyword' => 'wait for worker runtime' ) ) ); $runtime_calls = $calls; Queue::tick();
 check( 'queued' === job( $runtime_waiter )['status'] && $calls === $runtime_calls, 'insufficient runtime leaves job queued without making a paid request' );
+check( (bool) get_option( 'sce_runtime_blocked' ), 'blocked queue is reported to the administrator' ); remove_filter( 'sce_extend_runtime', '__return_false' );
 ini_set( 'max_execution_time', $old_limit ); $_SERVER['REQUEST_TIME_FLOAT'] = $old_started; Queue::action( $runtime_waiter, 'cancel' );
 global $wp_filter; $saved_intervals = $wp_filter['cron_schedules'] ?? null; unset( $wp_filter['cron_schedules'] ); Plugin::deactivate(); Plugin::activate();
 check( (bool) wp_next_scheduled( 'sce_tick' ) && (bool) wp_next_scheduled( 'sce_link_tick' ), 'activation registers its own intervals before scheduling' );
