@@ -36,6 +36,25 @@ final class Planner {
 		$d['overlap_ack']    = ! empty( $raw['overlap_ack'] );
 		if ( strlen( wp_json_encode( $d ) ) > 20000 ) {
 			return new \WP_Error( 'size', 'Brief too large.' ); }
+		$d['interview'] = Assistant::clean_interview( $raw['interview'] ?? array() );
+		if ( strlen( wp_json_encode( $d['interview'], JSON_UNESCAPED_UNICODE ) ) > 16000 ) {
+			return new \WP_Error( 'size', 'Interview answers are too long; shorten them to 16 KB in total (about 8,000 Russian or 16,000 English characters).' ); }
+		return $d;
+	}
+	/** Changed brief of an existing idea. Planning notes, overlap warnings and interview questions survive an ordinary edit. */
+	public static function revise( array $raw, array $old ): array|\WP_Error {
+		if ( ! isset( $raw['interview'] ) ) {
+			$raw['interview'] = $old['interview'] ?? array(); }
+		$d = self::clean( $raw );
+		if ( is_wp_error( $d ) ) {
+			return $d; }
+		$same_topic = array( $d['keyword'], $d['language'] ) === array( $old['keyword'] ?? '', $old['language'] ?? '' );
+		if ( ! empty( $old['planning_recommendation'] ) ) {
+			$d['planning_recommendation'] = $old['planning_recommendation']; }
+		if ( $same_topic ) {
+			$d['overlap_ack'] = ! empty( $old['overlap_ack'] ); }
+		if ( isset( $old['planning_overlap'] ) ) {
+			$d['planning_overlap'] = $same_topic ? $old['planning_overlap'] : Overlap::report( Inventory::candidates( $d['keyword'], $d['language'], 3 ) ); }
 		return $d;
 	}
 	public static function create( array $d ): int|\WP_Error {

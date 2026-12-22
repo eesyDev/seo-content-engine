@@ -46,7 +46,7 @@ final class Metadata {
 				'robots'      => implode( ',', array_filter( $r, 'is_string' ) ),
 			);
 		}
-		if ( 'conflict' === $p || ! get_option( 'blog_public' ) || $m( '_sce_excluded' ) ) {
+		if ( 'conflict' === $p || $m( '_sce_excluded' ) ) {
 			$d['robots'] = 'noindex'; }
 		return apply_filters( 'sce_inventory_seo', $d, $id );
 	}

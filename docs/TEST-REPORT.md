@@ -1,3 +1,9 @@
+# Interview, brand voice and planning fixes — 0.2.0 — 2026-12-22
+
+The installable ZIP was tested on WordPress 7.2 / PHP 8.4.1: MySQL 8.0 without an SEO plugin; SQLite without an SEO plugin, with Yoast and with Rank Math. Each configuration: 99 integration, 50 review regression (52 with Rank Math), 35 assistant, 23 Claude provider, 46 admin and 3 uninstall assertions; plus 68 unit assertions. Coding standards and PHP 8.1+ compatibility checks have no findings. AI responses are mocked: **no real paid request has been made**. No interactive browser run.
+
+---
+
 # Paid draft safety — 0.1.5 — 2026-12-22
 
 Local runs on WordPress 7.2 / PHP 8.4.1 / SQLite: 68 unit, 23 Claude provider, 46 admin and 3 uninstall assertions; integration plus review regressions 149 without an SEO plugin, 149 with Yoast, 151 with Rank Math. Coding standards and PHP 8.1+ compatibility checks have no findings. MySQL is covered by the CI matrix. AI responses are mocked: **no real paid request has been made**, and the runtime extension has not been tried on real shared hosting.

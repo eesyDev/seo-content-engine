@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.0 — 2026-12-22
+
+- Expert interview: the AI prepares 5 questions for an idea ("Interview first" mode or a button in the plan). Answers are treated as verified editor facts in the article; empty answers are ignored.
+- Brand voice: style rules added to every article. They can be derived from 3–5 of your own texts and stay inactive until the administrator saves them.
+- Fix: a completed Smart plan can be run again; a waiting one is still protected from duplicates.
+- Fix: editing an idea keeps its overlap warnings and AI recommendation; a changed keyword or language recalculates the overlap.
+- Fix: a site closed to search engines (typical staging) still gets internal link suggestions. Link checks are repeated after the site is opened.
+- Fix: backslashes in generated text are no longer lost when the draft is saved.
+- New `tests/assistant.php` (35 assertions), also added to CI.
+
 ## 0.1.5 — 2026-12-22
 
 - Background worker asks PHP for enough time to wait for the configured provider timeout (`set_time_limit`, filter `sce_extend_runtime`). If the hosting refuses and less than 60 seconds remain (or less than a lower configured timeout), the job stays queued, no paid request is made, and the Dashboard explains why.

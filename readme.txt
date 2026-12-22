@@ -4,7 +4,7 @@ Tags: content, editorial, seo, drafts, internal-links
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.1.5
+Stable tag: 0.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -16,7 +16,7 @@ Standalone and independent of the active theme or business niche. Single, bulk C
 Requires PHP DOM and mbstring extensions. An OpenAI or Anthropic (Claude) API account, a compatible model and its current rates must be configured. Paid API requests run only after explicit data transfer consent and user queue actions. No API key is bundled.
 
 == External services ==
-OpenAI API: Test Connection sends the configured model ID to https://api.openai.com/v1/models/{model}. Generation sends the editor brief, business profile, custom prompt and selected public page titles/keywords/intents to https://api.openai.com/v1/chat/completions. Server-side API authorization. Never sends lead records, private content, or existing post bodies. No tools or remote actions are exposed to the model. API use is subject to OpenAI terms and privacy policy: https://openai.com/policies/terms-of-use/ and https://openai.com/policies/privacy-policy/ .
+OpenAI API: Test Connection sends the configured model ID to https://api.openai.com/v1/models/{model}. Generation sends the editor brief with interview answers, brand voice rules, business profile, custom prompt and selected public page titles/keywords/intents to https://api.openai.com/v1/chat/completions. Interview preparation sends the brief and business profile; brand voice analysis sends the texts pasted by the administrator. Server-side API authorization. Never sends lead records, private content, or existing post bodies. No tools or remote actions are exposed to the model. API use is subject to OpenAI terms and privacy policy: https://openai.com/policies/terms-of-use/ and https://openai.com/policies/privacy-policy/ .
 
 Anthropic (Claude) API, when selected as provider: Test Connection reads https://api.anthropic.com/v1/models/{model}; generation sends the same data to https://api.anthropic.com/v1/messages. Subject to Anthropic terms and privacy policy: https://www.anthropic.com/legal/commercial-terms and https://www.anthropic.com/legal/privacy .
 
@@ -36,6 +36,9 @@ No. Locale and business facts are configurable. Public CPTs are selectable.
 No. Human editorial review is mandatory. Similarity is a warning, not proof of search cannibalization.
 
 == Changelog ==
+= 0.2.0 =
+Expert interview, brand voice and fixes for repeated Smart plans, plan editing and closed staging sites. See CHANGELOG.md.
+
 = 0.1.5 =
 Keeps paid AI answers, extends the worker time limit, sends the exact response format and detects more price formats. See CHANGELOG.md.
 

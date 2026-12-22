@@ -13,5 +13,5 @@ global $wpdb;
 foreach ( array( 'content_inventory', 'content_plan', 'generation_jobs', 'usage', 'logs', 'gsc_metrics' ) as $name ) {
 	$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $wpdb->prefix . 'sce_' . $name ) );
 }
-foreach ( array( 'settings', 'profile', 'db_version', 'worker_lock', 'scan_cursor', 'scan_active', 'scan_complete', 'delete_on_uninstall', 'link_pending', 'index_version', 'runtime_blocked' ) as $name ) {
+foreach ( array( 'settings', 'profile', 'db_version', 'worker_lock', 'scan_cursor', 'scan_active', 'scan_complete', 'delete_on_uninstall', 'link_pending', 'index_version', 'runtime_blocked', 'voice' ) as $name ) {
 	delete_option( 'sce_' . $name ); }

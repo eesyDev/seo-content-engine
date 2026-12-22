@@ -3,7 +3,7 @@ namespace SEOContentEngine\Scheduler;
 
 use SEOContentEngine\Core\Settings;
 use SEOContentEngine\Database\Schema;
-use SEOContentEngine\Content\{Generator, Inventory, Planner};
+use SEOContentEngine\Content\{Assistant, Generator, Inventory, Planner};
 use SEOContentEngine\Security\Lock;
 defined( 'ABSPATH' ) || exit;
 final class Queue {
@@ -19,7 +19,10 @@ final class Queue {
 		if ( $previous ) {
 			$post = $previous['post_id'] ? get_post( $previous['post_id'] ) : null;
 			if ( 'rejected' === $previous['status'] || ( $previous['post_id'] && ( ! $post || 'trash' === $post->post_status ) ) ) {
-				self::retire( (int) $previous['id'] ); } else {
+				self::retire( (int) $previous['id'] );
+			} elseif ( 'completed' === $previous['status'] ) {
+				// Finished planning work has no draft to protect: keep its history, allow a new run.
+				self::retire( (int) $previous['id'], 'completed' ); } else {
 				return new \WP_Error( 'duplicate', 'An active job or retained draft already exists for this keyword, intent and locale. Retry the existing failed job or cancel it first.' ); }
 		}
 
@@ -46,13 +49,13 @@ final class Queue {
 		Settings::log( 'queued', 'job_queued', $id );
 		return $id;
 	}
-	public static function retire( int $id ): void {
+	public static function retire( int $id, string $status = 'rejected' ): void {
 		global $wpdb;
 		$wpdb->update(
 			Schema::table( 'generation_jobs' ),
 			array(
 				'fingerprint' => hash( 'sha256', 'retired-job:' . $id ),
-				'status'      => 'rejected',
+				'status'      => $status,
 			),
 			array( 'id' => $id )
 		);
@@ -77,9 +80,13 @@ final class Queue {
 		);
 		return self::enqueue( $payload );
 	}
-	private static function run_smart( array $job ): array|\WP_Error {
+	/** Planning work: proposals, interview questions or style rules, never posts. */
+	private static function run_helper( array $job, string $kind ): array|\WP_Error {
 		if ( ! user_can( (int) $job['author_id'], 'manage_options' ) ) {
 			return new \WP_Error( 'permission', 'Planning author no longer has permission.' ); }
+		return 'smart' === $kind ? self::run_smart( $job ) : Assistant::run( json_decode( $job['payload'], true ), (int) $job['id'] );
+	}
+	private static function run_smart( array $job ): array|\WP_Error {
 		$payload = json_decode( $job['payload'], true );
 		$rows    = \SEOContentEngine\Content\SmartPlanner::propose( $payload['rows'], true, (int) $job['id'] );
 		if ( is_wp_error( $rows ) ) {
@@ -206,9 +213,8 @@ final class Queue {
 			if ( 1 !== $ok ) {
 				return;
 			} self::plan_status( (int) $j['plan_id'], 'generating' );
-			$payload  = json_decode( $j['payload'], true );
-			$is_smart = 'smart' === ( $payload['_kind'] ?? '' );
-			$r        = $is_smart ? self::run_smart( $j ) : Generator::run( $j );
+			$kind = (string) ( json_decode( $j['payload'], true )['_kind'] ?? '' );
+			$r    = '' !== $kind ? self::run_helper( $j, $kind ) : Generator::run( $j );
 			if ( is_wp_error( $r ) ) {
 				$code = $r->get_error_code();
 				if ( 'temporary' === $code && (int) $j['attempts'] < (int) Settings::get()['retries'] ) {
@@ -244,7 +250,7 @@ final class Queue {
 						)
 					); }
 			} else {
-				self::finish( $j, $is_smart ? 'completed' : 'draft', $r, (int) $r['post_id'] ); }
+				self::finish( $j, '' !== $kind ? 'completed' : 'draft', $r, (int) $r['post_id'] ); }
 		} catch ( \Throwable $e ) {
 			Settings::log( 'worker_error', 'unexpected_error_review_usage' ); } finally {
 			$lock->release(); }

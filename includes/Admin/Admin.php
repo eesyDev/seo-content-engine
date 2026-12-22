@@ -3,7 +3,7 @@ namespace SEOContentEngine\Admin;
 
 use SEOContentEngine\Core\Settings;
 use SEOContentEngine\Database\Schema;
-use SEOContentEngine\Content\{Planner, Inventory, Overlap};
+use SEOContentEngine\Content\{Assistant, Planner, Inventory};
 use SEOContentEngine\Scheduler\Queue;
 use SEOContentEngine\Providers\{Budget, Registry};
 use SEOContentEngine\SEO\Metadata;
@@ -135,6 +135,8 @@ final class Admin {
 		} echo '</div><section class="sce-panel"><h2>Background processing</h2><p>One job per tick. WP-Cron depends on site traffic. Use a server cron on low-traffic sites. AI work runs outside this admin request.</p>';
 		if ( get_option( 'sce_runtime_blocked' ) ) {
 			echo '<p class="notice notice-error">Waiting jobs were not started: this server stops PHP before an article can arrive, and the request would be paid for nothing. Run WP-Cron from the command line, raise max_execution_time, or lower the timeout in Settings if your model answers quickly.</p>'; }
+		if ( ! get_option( 'blog_public' ) ) {
+			echo '<p class="notice notice-warning">This site is closed to search engines (Settings → Reading). Internal links are still suggested, so staging works as usual; open the site before launch.</p>'; }
 		self::form( 'tick', 'dashboard' );
 		self::button( 'Request background processing' );
 		echo '</form></section>';
@@ -179,7 +181,7 @@ final class Admin {
 				continue;
 			} echo '<label><input type="checkbox" name="settings[post_types][]" value="' . esc_attr( $type->name ) . '" ' . checked( in_array( $type->name, $s['post_types'], true ), true, false ) . '>' . sce_escape( $type->label ) . '</label> ';
 		} echo '</fieldset></div>';
-		echo '<p><label><input type="checkbox" name="settings[consent]" value="1" ' . checked( $s['consent'], true, false ) . '> I authorize sending the business profile, editor brief and selected public page titles/keywords to the AI provider. No leads or private post content.</label></p><p>Verify model prices before enabling generation. Failed/uncertain requests retain their full reservation. This is an estimate, not provider billing.</p>';
+		echo '<p><label><input type="checkbox" name="settings[consent]" value="1" ' . checked( $s['consent'], true, false ) . '> I authorize sending the business profile, editor brief with interview answers, brand voice texts I paste, and selected public page titles/keywords to the AI provider. No leads or private post content.</label></p><p>Verify model prices before enabling generation. Failed/uncertain requests retain their full reservation. This is an estimate, not provider billing.</p>';
 		self::button( 'Save profile and AI settings' );
 		echo ' <button class="button" type="submit" name="configuration_action" value="test">Save and test connection</button>';
 		echo ' <button class="button" type="submit" name="configuration_action" value="clear_key">Save and remove stored API key</button>';
@@ -194,6 +196,23 @@ final class Admin {
 		self::form( 'retention', 'settings' );
 		echo '<p><label><input type="checkbox" name="delete_data" value="1" ' . checked( get_option( 'sce_delete_on_uninstall' ), true, false ) . '> Delete plugin tables/settings only when WordPress uninstalls this plugin. Published content and drafts remain.</label></p>';
 		self::button( 'Save uninstall preference' );
+		echo '</form></section>';
+		$this->voice();
+	}
+	private function voice(): void {
+		$voice = Assistant::voice();
+		echo '<section class="sce-panel"><h2>Brand voice</h2><p>Style rules added to every article. Write them yourself or let the AI derive them from your best texts. They affect style only, never facts.</p>';
+		if ( '' !== $voice['suggested'] ) {
+			echo '<p class="notice notice-warning">New rules from your texts are in the field below. They are not active yet: edit them and save.</p>'; }
+		self::form( 'voice_save', 'settings' );
+		self::field( 'rules', 'Style rules · one per line', $voice['suggested'] ?: $voice['rules'], 'textarea', 'Leave empty to write without a brand voice.' );
+		self::button( 'Save brand voice' );
+		echo '</form>';
+		if ( '' !== $voice['suggested'] && '' !== $voice['rules'] ) {
+			echo '<details><summary>Rules active now</summary><pre>' . sce_escape( $voice['rules'] ) . '</pre></details>'; }
+		self::form( 'voice_analyze', 'settings' );
+		self::field( 'samples', 'Your 3–5 best texts', '', 'textarea', 'Paste texts you wrote yourself, without client data. They are sent to the AI provider in one paid background request.' );
+		self::button( 'Derive rules from texts (paid)' );
 		echo '</form></section>';
 	}
 	private function brief(): void {
@@ -218,15 +237,16 @@ final class Admin {
 		echo '</div>';
 	}
 	private function generate(): void {
-		echo '<section class="sce-panel"><h2>Single / Bulk / Smart</h2><p>Enter one keyword per line or upload UTF-8 CSV (maximum 100 items / 1 MB). Smart queues a paid background AI request to infer intents, group keywords and propose editable tasks with inventory overlap warnings. Review inferred intents yourself. Content updates create a separate draft; existing pages are never overwritten.</p>';
+		echo '<section class="sce-panel"><h2>Single / Bulk / Smart</h2><p>Enter one keyword per line or upload UTF-8 CSV (maximum 100 items / 1 MB). Smart queues a paid background AI request to infer intents, group keywords and propose editable tasks with inventory overlap warnings. Review inferred intents yourself. Interview first makes a small paid request for 5 questions; answer them in Content Planner, then queue the article. Content updates create a separate draft; existing pages are never overwritten.</p>';
 		self::form( 'generate', 'generate' );
 		self::select(
 			'mode',
 			'Mode',
 			array(
-				'single' => 'Single generation',
-				'bulk'   => 'Bulk generation',
-				'smart'  => 'Smart content plan',
+				'single'    => 'Single generation',
+				'bulk'      => 'Bulk generation',
+				'smart'     => 'Smart content plan',
+				'interview' => 'Interview first (one keyword)',
 			)
 		);
 		self::field( 'topic', 'Optional topic for single generation' );
@@ -246,13 +266,26 @@ final class Admin {
 				self::form( 'edit_plan', 'planner' );
 				echo '<section class="sce-panel"><h2>Edit plan #' . (int) $edit . '</h2><input type="hidden" name="id" value="' . (int) $edit . '">';
 				$d = json_decode( $r['data'], true );
+				if ( ! empty( $d['planning_recommendation'] ) ) {
+					echo '<p><strong>AI recommendation:</strong> ' . sce_escape( $d['planning_recommendation'] ) . '</p>'; }
 				foreach ( $d as $k => $v ) {
-					if ( is_scalar( $v ) || null === $v ) {
+					if ( ! in_array( $k, array( 'planning_recommendation', 'overlap_ack' ), true ) && ( is_scalar( $v ) || null === $v ) ) {
 						self::field( 'plan[' . $k . ']', $k, $v ?? '', 'instructions' === $k ? 'textarea' : 'text' ); }
+				}
+				if ( ! empty( $d['interview'] ) ) {
+					echo '<h3>Expert interview</h3><p>Answer in 2–4 sentences with real cases and numbers. Empty answers are ignored. Do not enter personal data of clients: answers are sent to the AI provider and may appear in the article.</p>';
+					foreach ( $d['interview'] as $i => $pair ) {
+						echo '<input type="hidden" name="plan[interview][' . (int) $i . '][question]" value="' . esc_attr( $pair['question'] ) . '">';
+						self::field( 'plan[interview][' . (int) $i . '][answer]', $pair['question'], $pair['answer'], 'textarea' ); }
 				}
 				self::select( 'status', 'Status', array( 'idea', 'approved', 'rejected' ), $r['status'] );
 				self::button( 'Save plan' );
 				echo '</section></form>';
+				if ( empty( $d['interview'] ) ) {
+					self::form( 'interview', 'planner' );
+					echo '<section class="sce-panel"><h2>Expert interview</h2><p>The AI prepares 5 questions about this topic. Your answers give the article real experience that competitors do not have. Save other changes first.</p><input type="hidden" name="id" value="' . (int) $edit . '">';
+					self::button( 'Prepare questions (paid)' );
+					echo '</section></form>'; }
 			}
 		}
 		echo '<section class="sce-panel"><h2>Editorial calendar</h2><p>Planned dates are editorial targets. Queueing starts background draft generation now; it never schedules publication.</p>';
@@ -263,7 +296,7 @@ final class Admin {
 			$available = in_array( $r['status'], array( 'idea', 'approved' ), true );
 			$rows[]    = array(
 				$available ? '<input aria-label="Select task ' . (int) $r['id'] . '" type="checkbox" name="ids[]" value="' . (int) $r['id'] . '">' : '',
-				'<a href="' . esc_url( admin_url( 'admin.php?page=sce-planner&edit=' . (int) $r['id'] ) ) . '">' . sce_escape( $r['topic'] ) . '</a>',
+				'<a href="' . esc_url( admin_url( 'admin.php?page=sce-planner&edit=' . (int) $r['id'] ) ) . '">' . sce_escape( $r['topic'] ) . '</a>' . ( empty( $d['interview'] ) ? '' : '<br><small>Interview: ' . count( Assistant::answered( $d['interview'] ) ) . ' of ' . count( $d['interview'] ) . ' answered</small>' ),
 				sce_escape( $r['keyword'] ),
 				sce_escape( $d['intent'] ?? '' ),
 				sce_escape( $d['content_type'] ?? '' ),
@@ -423,7 +456,7 @@ final class Admin {
 		$message = 'Saved.';
 
 		$settings_lock = null;
-		if ( in_array( $op, array( 'configuration', 'settings', 'profile', 'templates', 'clear_key', 'scan' ), true ) ) {
+		if ( in_array( $op, array( 'configuration', 'settings', 'profile', 'templates', 'clear_key', 'scan', 'voice_save' ), true ) ) {
 			$settings_lock = new \SEOContentEngine\Security\Lock();
 			if ( ! $settings_lock->acquire() ) {
 				$message = 'Worker is active. Retry saving after it finishes.';
@@ -588,10 +621,20 @@ final class Admin {
 					'version'  => SCE_VERSION,
 					'settings' => Settings::get(),
 					'profile'  => Settings::profile(),
+					'voice'    => Assistant::voice()['rules'],
 				),
 				JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE
 			);
 			exit;
+		} elseif ( 'voice_save' === $op ) {
+			$r = Assistant::save_voice( is_string( $raw['rules'] ?? null ) ? $raw['rules'] : '' );
+			return is_wp_error( $r ) ? $r : 'Brand voice saved.';
+		} elseif ( 'voice_analyze' === $op ) {
+			$id = Assistant::enqueue_voice( is_string( $raw['samples'] ?? null ) ? $raw['samples'] : '' );
+			return is_wp_error( $id ) ? $id : 'Brand voice analysis queued as job #' . $id . '. The suggested rules will appear in Settings for your approval.';
+		} elseif ( 'interview' === $op ) {
+			$id = Assistant::enqueue_interview( absint( $raw['id'] ?? 0 ) );
+			return is_wp_error( $id ) ? $id : 'Interview questions queued as job #' . $id . '. Open the plan again in a minute to answer them.';
 		} elseif ( 'scan' === $op ) {
 			Inventory::start();
 			return 'Scan started; background or manual batches process 100 eligible posts at a time.';
@@ -629,12 +672,12 @@ final class Admin {
 			set_transient( 'sce_links_' . get_current_user_id(), $links, 300 );
 			return count( $links ) . ' recommendations. WordPress status checked locally; HTTP checks run separately. Unchecked or unreachable status is shown explicitly.';
 		} elseif ( 'edit_plan' === $op ) {
-			$id     = absint( $raw['id'] ?? 0 );
-			$t      = Schema::table( 'content_plan' );
-			$status = $wpdb->get_var( $wpdb->prepare( 'SELECT status FROM %i WHERE id=%d', $t, $id ) );
-			if ( ! in_array( $status, array( 'idea', 'approved', 'rejected' ), true ) ) {
+			$id  = absint( $raw['id'] ?? 0 );
+			$t   = Schema::table( 'content_plan' );
+			$old = $wpdb->get_row( $wpdb->prepare( 'SELECT status,data FROM %i WHERE id=%d', $t, $id ), ARRAY_A );
+			if ( ! in_array( $old['status'] ?? '', array( 'idea', 'approved', 'rejected' ), true ) ) {
 				return new \WP_Error( 'state', 'Only unqueued plans may be edited.' ); }
-			$d = Planner::clean( (array) ( $raw['plan'] ?? array() ) );
+			$d = Planner::revise( (array) ( $raw['plan'] ?? array() ), (array) json_decode( $old['data'], true ) );
 			if ( is_wp_error( $d ) ) {
 				return $d;
 			} $status = in_array( $raw['status'] ?? '', array( 'idea', 'approved', 'rejected' ), true ) ? $raw['status'] : 'idea';
@@ -678,15 +721,15 @@ final class Admin {
 				$keywords = preg_split( '/\R/', trim( $raw['keywords'] ?? '' ), -1, PREG_SPLIT_NO_EMPTY ) ?: array();
 				if ( ! $keywords && ! empty( $raw['topic'] ) ) {
 					$keywords[] = $raw['topic']; }
-				if ( ! $keywords || count( $keywords ) > 100 || ( 'single' === $mode && count( $keywords ) !== 1 ) ) {
-					return new \WP_Error( 'keywords', 'Enter 1 keyword in Single or 1–100 keywords in Bulk/Smart.' ); }
+				if ( ! $keywords || count( $keywords ) > 100 || ( in_array( $mode, array( 'single', 'interview' ), true ) && count( $keywords ) !== 1 ) ) {
+					return new \WP_Error( 'keywords', 'Enter 1 keyword in Single/Interview or 1–100 keywords in Bulk/Smart.' ); }
 				foreach ( $keywords as $kw ) {
 					$d = Planner::clean(
 						array_merge(
 							$raw,
 							array(
 								'keyword' => $kw,
-								'topic'   => 'single' === $mode ? ( $raw['topic'] ?: $kw ) : $kw,
+								'topic'   => in_array( $mode, array( 'single', 'interview' ), true ) ? ( $raw['topic'] ?: $kw ) : $kw,
 							)
 						)
 					);
@@ -695,13 +738,18 @@ final class Admin {
 					} $rows[] = $d; }
 			}
 			// phpcs:enable WordPress.Security.NonceVerification.Missing
-			if ( 'single' === $mode && count( $rows ) !== 1 ) {
-				return new \WP_Error( 'single', 'Single mode requires exactly one row.' ); }
+			if ( in_array( $mode, array( 'single', 'interview' ), true ) && count( $rows ) !== 1 ) {
+				return new \WP_Error( 'single', 'Single and Interview modes require exactly one row.' ); }
 			if ( 'smart' === $mode ) {
 				$id = Queue::enqueue_smart( $rows );
 				return is_wp_error( $id ) ? $id : 'Smart planning queued as job #' . $id . '. AI runs in the background; review the proposed ideas in Content Planner.';
 			}
 
+			if ( 'interview' === $mode ) {
+				$id  = Planner::create( $rows[0] );
+				$job = is_wp_error( $id ) ? $id : Assistant::enqueue_interview( $id );
+				return is_wp_error( $job ) ? $job : 'Idea #' . $id . ' created, interview questions queued as job #' . $job . '. Answer them in Content Planner, then queue the article.';
+			}
 			$n      = 0;
 			$errors = array();
 			foreach ( $rows as $d ) {
