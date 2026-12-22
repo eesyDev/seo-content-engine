@@ -124,10 +124,16 @@ if ( 'rankmath' === \SEOContentEngine\SEO\Metadata::active() ) {
 $old_limit = ini_get( 'max_execution_time' ); $old_started = $_SERVER['REQUEST_TIME_FLOAT'] ?? null;
 ini_set( 'max_execution_time', '30' ); $_SERVER['REQUEST_TIME_FLOAT'] = microtime( true );
 check( Runtime::timeout( 180 ) <= 22, 'HTTP timeout leaves worker cleanup time within 30 second PHP limit' );
+update_option( 'sce_settings', array_merge( Settings::get(), array( 'timeout' => 90 ) ), false );
+check( ! Runtime::ready(), 'a 30 second PHP limit is too short to start a paid article' );
+Runtime::extend();
+check( Runtime::ready() && 90 === Runtime::timeout( 90 ), 'worker extends the PHP limit to the configured timeout' );
+add_filter( 'sce_extend_runtime', '__return_false' ); ini_set( 'max_execution_time', '30' );
 $_SERVER['REQUEST_TIME_FLOAT'] = microtime( true ) - 27;
 check( ! Runtime::ready(), 'worker refuses paid request without remaining execution budget' );
 $runtime_waiter = Queue::enqueue( Planner::clean( array( 'keyword' => 'wait for worker runtime' ) ) ); $runtime_calls = $calls; Queue::tick();
 check( 'queued' === job( $runtime_waiter )['status'] && $calls === $runtime_calls, 'insufficient runtime leaves job queued without making a paid request' );
+check( (bool) get_option( 'sce_runtime_blocked' ), 'blocked queue is reported to the administrator' ); remove_filter( 'sce_extend_runtime', '__return_false' );
 ini_set( 'max_execution_time', $old_limit ); $_SERVER['REQUEST_TIME_FLOAT'] = $old_started; Queue::action( $runtime_waiter, 'cancel' );
 global $wp_filter; $saved_intervals = $wp_filter['cron_schedules'] ?? null; unset( $wp_filter['cron_schedules'] ); Plugin::deactivate(); Plugin::activate();
 check( (bool) wp_next_scheduled( 'sce_tick' ) && (bool) wp_next_scheduled( 'sce_link_tick' ), 'activation registers its own intervals before scheduling' );

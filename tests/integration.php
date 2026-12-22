@@ -64,7 +64,8 @@ $mode          = 'ok';
 $calls         = 0;
 $mock_noindex  = false;
 $mock_redirect = false;
-$mock          = function ( $pre, $args, $url ) use ( &$mode, &$calls, &$mock_noindex, &$mock_redirect ) {
+$last_brief    = array();
+$mock          = function ( $pre, $args, $url ) use ( &$mode, &$calls, &$mock_noindex, &$mock_redirect, &$last_brief ) {
 	if ( str_starts_with( $url, 'https://api.openai.com/' ) ) {
 		if ( str_contains( $url, '/models/' ) ) {
 			return array(
@@ -130,6 +131,14 @@ $mock          = function ( $pre, $args, $url ) use ( &$mode, &$calls, &$mock_no
 				'unverified_claims' => false,
 			),
 		);
+		if ( 'unsafe' === $mode ) {
+			$d['content_html'] .= '<script>alert(1)</script>'; }
+		if ( 'fixable' === $mode ) {
+			$d['content_html'] .= '<h2>Working process</h2><p>Only $9999.</p>';
+			unset( $d['excerpt'], $d['overlap_review'] );
+			$d['internal_links'] = array( 'https://invented.example/' );
+			$d['faq']            = array( array( 'question' => 'Not visible', 'answer' => 'Missing' ) ); }
+		$last_brief = $brief;
 		return array(
 			'headers'  => array(),
 			'body'     => wp_json_encode(
@@ -293,12 +302,29 @@ update_post_meta( job( $temp )['post_id'], '_sce_test_fixture', 1 );
 $mode = 'ai_overlap';
 $ai   = Queue::enqueue( Planner::clean( array( 'keyword' => 'semantic content conflict' ) ) );
 Queue::tick();
-check( job( $ai )['status'] === 'review', 'AI overlap pauses for review' );
-check( Queue::action( $ai, 'acknowledge' ) === true, 'explicit overlap acknowledgement' );
-$mode = 'ok';
-Queue::tick();
-check( job( $ai )['status'] === 'draft', 'acknowledged overlap draft' );
+check( job( $ai )['status'] === 'draft', 'AI overlap keeps the paid draft' );
+check( str_contains( implode( ' ', get_post_meta( job( $ai )['post_id'], '_sce_review', true )['issues'] ), 'high overlap' ), 'AI overlap is shown as an issue to fix' );
 update_post_meta( job( $ai )['post_id'], '_sce_test_fixture', 1 );
+check( Validator::FORMAT === $last_brief['response_format'] && ! array_diff( Validator::FIELDS, array_keys( Validator::FORMAT ) ), 'model receives the exact response format' );
+$mode    = 'fixable';
+$fixable = Queue::enqueue( Planner::clean( array( 'keyword' => 'fixable paid answer' ) ) );
+Queue::tick();
+check( job( $fixable )['status'] === 'draft', 'fixable problems do not discard a paid answer' );
+update_post_meta( job( $fixable )['post_id'], '_sce_test_fixture', 1 );
+$fix_issues = implode( ' ', get_post_meta( job( $fixable )['post_id'], '_sce_review', true )['issues'] );
+foreach ( array( '$9999', 'excerpt', 'Repeated section headings', 'outside the verified list', 'FAQ items', 'did not compare' ) as $needle ) {
+	check( str_contains( $fix_issues, $needle ), 'editor sees issue: ' . $needle ); }
+$mode   = 'unsafe';
+$unsafe = Queue::enqueue( Planner::clean( array( 'keyword' => 'unsafe paid answer' ) ) );
+Queue::tick();
+check( job( $unsafe )['status'] === 'failed' && ! (int) job( $unsafe )['post_id'], 'unsafe answer creates no post' );
+check( str_contains( json_decode( job( $unsafe )['result'], true )['answer'], 'A practical guide' ), 'unsafe paid answer is kept for the editor' );
+$mode = 'timeout';
+Queue::action( $unsafe, 'retry' );
+Queue::tick();
+check( str_contains( json_decode( job( $unsafe )['result'], true )['answer'] ?? '', 'A practical guide' ), 'failed retry keeps the earlier paid answer' );
+Queue::action( $unsafe, 'cancel' );
+$mode = 'ok';
 $exact  = Queue::enqueue( Planner::clean( array( 'keyword' => 'Published source' ) ) );
 $before = $calls;
 Queue::tick();
@@ -354,6 +380,7 @@ foreach ( array( 'secondary_keywords', 'internal_links', 'faq', 'warnings' )as$k
 	$base[ $k ] = array();
 }$base['content_html']  = '<h2>Guide</h2><p>' . str_repeat( 'Useful verified information. ', 50 ) . '</p><p>Call us.</p>';
 $base['cta']            = 'Call us.';
+$base['overlap_review'] = array( 'level' => 'low', 'reason' => '' );
 $base['quality_review'] = array(
 	'language_match'    => true,
 	'intent_match'      => true,
@@ -363,16 +390,32 @@ check( ! is_wp_error( Validator::validate( wp_json_encode( $base ), array(), $da
 foreach ( array(
 	'unsafe_html' => '<script>alert(1)</script>',
 	'unknown_url' => '<a href="https://invented.example/">Fake</a>',
-	'price'       => '<p>$9999</p>',
-	'repetition'  => '<h2>Guide</h2>',
-	'claim'       => '<p>Guaranteed first position</p>',
 )as$expected => $append ) {
 	$bad                  = $base;
 	$bad['content_html'] .= $append;
 	check( is_wp_error( Validator::validate( wp_json_encode( $bad ), array(), $data, Settings::profile() ) ), $expected . ' rejected' );}
+/** Issues of an answer that must still be accepted. */
+function issues_of( array $answer ): string {
+	global $data;
+	$checked = Validator::validate( wp_json_encode( $answer ), array(), $data, Settings::profile() );
+	return is_wp_error( $checked ) ? 'ERROR ' . $checked->get_error_code() : implode( ' ', $checked['issues'] );
+}
+check( '' === issues_of( $base ), 'clean answer has no issues' );
+foreach ( array(
+	'Prices not found'          => '<p>$9999</p>',
+	'Repeated section headings' => '<h2>Guide</h2>',
+	'Forbidden claim'           => '<p>Guaranteed first position</p>',
+) as $expected => $append ) {
+	$bad                  = $base;
+	$bad['content_html'] .= $append;
+	check( str_contains( issues_of( $bad ), $expected ), 'reported, not discarded: ' . $expected ); }
+$bad        = $base;
+$bad['content_html'] .= '<h3>How long?</h3><p>First part.</p><p>Second part.</p>';
+$bad['faq'] = array( array( 'question' => 'How long?', 'answer' => 'First part. Second part.' ) );
+check( '' === issues_of( $bad ), 'multi-paragraph FAQ answer matches the visible text' );
 $bad                                     = $base;
 $bad['quality_review']['language_match'] = false;
-check( is_wp_error( Validator::validate( wp_json_encode( $bad ), array(), $data, Settings::profile() ) ), 'language mismatch rejected' );
+check( str_contains( issues_of( $bad ), 'language matches' ), 'language mismatch reported' );
 $bad        = $base;
 $bad['faq'] = array(
 	array(
@@ -380,7 +423,7 @@ $bad['faq'] = array(
 		'answer'   => 'Missing',
 	),
 );
-check( is_wp_error( Validator::validate( wp_json_encode( $bad ), array(), $data, Settings::profile() ) ), 'invisible FAQ rejected' );
+check( str_contains( issues_of( $bad ), 'FAQ items' ) && array() === Validator::validate( wp_json_encode( $bad ), array(), $data, Settings::profile() )['faq'], 'invisible FAQ dropped and reported' );
 $bad = $base;
 unset( $bad['title'] );
 check( is_wp_error( Validator::validate( wp_json_encode( $bad ), array(), $data, Settings::profile() ) ), 'missing field rejected' );

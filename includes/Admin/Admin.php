@@ -133,6 +133,8 @@ final class Admin {
 		foreach ( $stats as $label => $v ) {
 			echo '<article><strong>' . sce_escape( $v ) . '</strong><span>' . sce_escape( $label ) . '</span></article>';
 		} echo '</div><section class="sce-panel"><h2>Background processing</h2><p>One job per tick. WP-Cron depends on site traffic. Use a server cron on low-traffic sites. AI work runs outside this admin request.</p>';
+		if ( get_option( 'sce_runtime_blocked' ) ) {
+			echo '<p class="notice notice-error">Waiting jobs were not started: this server stops PHP before an article can arrive, and the request would be paid for nothing. Run WP-Cron from the command line, raise max_execution_time, or lower the timeout in Settings if your model answers quickly.</p>'; }
 		self::form( 'tick', 'dashboard' );
 		self::button( 'Request background processing' );
 		echo '</form></section>';
@@ -303,7 +305,11 @@ final class Admin {
 				echo '<button class="button" name="job_action" value="cancel">Reject / cancel</button></form>';
 				$actions = ob_get_clean();
 			}
-			$rows[] = array( (int) $j['id'], sce_escape( $d['topic'] ?? '' ), '<span class="sce-badge">' . sce_escape( $j['status'] ) . '</span>', (int) $j['attempts'], $j['post_id'] ? '<a href="' . esc_url( get_edit_post_link( $j['post_id'] ) ?: '#' ) . '">Review draft #' . (int) $j['post_id'] . '</a>' : '', '<details><summary>Details</summary><pre>' . sce_escape( json_decode( $j['result'], true ) ) . '</pre></details>', $actions );
+			$result = json_decode( $j['result'], true );
+			$answer = (string) ( $result['answer'] ?? '' );
+			$issues = count( (array) ( $result['issues'] ?? array() ) );
+			unset( $result['answer'] );
+			$rows[] = array( (int) $j['id'], sce_escape( $d['topic'] ?? '' ), '<span class="sce-badge">' . sce_escape( $j['status'] ) . '</span>', (int) $j['attempts'], $j['post_id'] ? '<a href="' . esc_url( get_edit_post_link( $j['post_id'] ) ?: '#' ) . '">Review draft #' . (int) $j['post_id'] . '</a>' . ( $issues ? ' <strong>' . (int) $issues . ' to fix</strong>' : '' ) : '', '<details><summary>Details</summary><pre>' . sce_escape( $result ) . '</pre></details>' . ( '' !== $answer ? '<details><summary>Paid AI answer (not saved as a draft)</summary><pre>' . sce_escape( $answer ) . '</pre></details>' : '' ), $actions );
 		}
 		// Forms are built here from fixed local markup; table() intentionally strips forms, so render this table separately.
 		echo '<div class="sce-table"><table class="widefat striped"><thead><tr>';
@@ -392,7 +398,13 @@ final class Admin {
 		if ( ! $d ) {
 			echo '<p>No generated editorial review for this publication.</p>';
 			return; }
-		echo '<p>Verify facts, business claims, language, search intent, usefulness and links before publishing. No schema is injected.</p><pre style="white-space:pre-wrap">' . sce_escape( $d ) . '</pre>';
+		echo '<p>Verify facts, business claims, language, search intent, usefulness and links before publishing. No schema is injected.</p>';
+		if ( ! empty( $d['issues'] ) ) {
+			echo '<div class="notice notice-error inline"><p><strong>Fix before publishing:</strong></p><ul style="list-style:disc;padding-left:20px">';
+			foreach ( $d['issues'] as $issue ) {
+				echo '<li>' . sce_escape( $issue ) . '</li>'; }
+			echo '</ul></div>'; }
+		echo '<pre style="white-space:pre-wrap">' . sce_escape( $d ) . '</pre>';
 	}
 	public function handle(): void {
 		if ( ! current_user_can( 'manage_options' ) ) {

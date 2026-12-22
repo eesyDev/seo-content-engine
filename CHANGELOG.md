@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Background worker asks PHP for enough time to wait for the configured provider timeout (`set_time_limit`, filter `sce_extend_runtime`). If the hosting refuses and less than 60 seconds remain (or less than a lower configured timeout), the job stays queued, no paid request is made, and the Dashboard explains why.
+- A paid answer is no longer thrown away. Prices, forbidden claims, repeated headings, CTA, FAQ, missing secondary fields, short text, AI quality flags and high AI overlap now create a draft with a "Fix before publishing" list. Invalid JSON, a missing title or text, unsafe HTML and unknown URLs still create no draft, but the answer is kept under the job for the editor. The free lexical overlap check still pauses the job before any paid request.
+- The model receives the exact keys and value types that the validator reads, instead of field names only.
+- Price check understands thousands separators, currency before or after the amount, `тыс.`/`млн`/`k`, ranges and ₸/₽/тг/руб. It compares amount and currency with the profile instead of searching for a text fragment.
+
 ## 0.1.4 — 2026-12-22
 
 - Business Profile and AI settings now share one form. Either Save button persists both sections; Save and test saves them before the free connection check.
