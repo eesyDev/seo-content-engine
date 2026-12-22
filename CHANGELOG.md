@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.4 — 2026-12-22
+
+- Business Profile and AI settings now share one form. Either Save button persists both sections; Save and test saves them before the free connection check.
+- Validate both sections before writing settings, verify stored values, and display an explicit confirmation naming both sections.
+- Preserve entered non-secret profile/AI values for the current administrator when validation fails or a worker is busy. Restore them with an unsaved-changes notice; never retain or echo an unsaved API key in that temporary copy.
+- Keep the previous profile/settings endpoints compatible. Prompt templates and uninstall preferences retain their specifically labelled actions.
+- Add real-handler tests for the lower Save button, reload persistence, validation, busy-worker recovery, key retention and Save and test.
+
 ## 0.1.3 — 2026-12-22
 
 - Add Anthropic (Claude) as a selectable provider (Settings → Provider: `anthropic`). Messages API over the WordPress HTTP API with a fixed endpoint, no redirects and `anthropic-version: 2026-10-21`; no SDK/Guzzle bundled. Test Connection uses the free Models endpoint.

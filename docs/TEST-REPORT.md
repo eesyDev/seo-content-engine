@@ -1,3 +1,13 @@
+# Settings save repair — 0.1.4 — 2026-12-22
+
+Business Profile and AI settings share one form. Tests serialize the real DOM controls associated with the lower Save button, submit to the actual nonced admin handler, then verify both stored options and reloaded values. New checks cover text/multiline profile fields, validation before writes, temporary restoration after validation/worker-lock failure without storing keys, Save and test, and existing-key retention. The previous permission/nonce and provider tests remain in place.
+
+The original split-form design lost unsent business-profile input when the lower AI Save button was clicked. That text was never posted and cannot be recovered server-side by upgrading. This release fixes future submissions; it does not fill or modify any production site's company profile automatically.
+
+Local verification: 46 admin assertions, unit/regression and Claude-adapter tests, project coding standards and PHP 8.1+ compatibility checks. Real paid API generation and deployment are outside this change. The CI workflow runs these checks against its MySQL WordPress matrix; see this branch's Actions result for remote status.
+
+---
+
 # Review repair report — 0.1.3 — 2026-12-22
 
 ## 0.1.3: Claude (Anthropic) provider — WordPress 7.2 + MySQL 8.0

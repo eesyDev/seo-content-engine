@@ -1,6 +1,6 @@
 # SEO Content Engine
 
-Standalone WordPress plugin for an editorial workflow: inventory → plan → AI draft → human review. No theme dependency, bundled company profiles, fixed niche, domain, country or content language. Version **0.1.3**; staging candidate, not yet certified for production.
+Standalone WordPress plugin for an editorial workflow: inventory → plan → AI draft → human review. No theme dependency, bundled company profiles, fixed niche, domain, country or content language. Version **0.1.4**; staging candidate, not yet certified for production.
 
 ## Requirements
 
@@ -10,10 +10,10 @@ Standalone WordPress plugin for an editorial workflow: inventory → plan → AI
 
 ## Install and generate
 
-1. Upload `seo-content-engine-0.1.3.zip` in Plugins → Add New → Upload, then activate on a staging site.
+1. Upload `seo-content-engine-0.1.4.zip` in Plugins → Add New → Upload, then activate on a staging site.
 2. Open **SEO Content Engine → Settings**. Fill the business profile with verified facts, real CTA and the site language locale. Website/language default to this installation.
 3. Configure key, provider/model, token limit and prices in USD per million input/output tokens. Set positive daily/monthly limits. Base language codes resolve against the site/installed locales; ambiguous codes return a visible error. Verify current provider prices; model names and prices are deliberately not embedded in the plugin.
-4. Review the data transfer description and enable consent. Use **Test Connection** to verify credentials/model access without a content generation charge.
+4. Review the data transfer description and enable consent. Use **Save profile and AI settings** to save both sections together. **Save and test connection** saves both sections before checking provider access without a content generation charge.
 5. Complete **Content Inventory** using the background worker or manual batches. Select public CPTs and exclusions in Settings. Initial and save-triggered indexing are local.
 6. **Generate Content**: Single (one keyword), Bulk (up to 100 keywords or CSV), or Smart (paid AI intent grouping; editable ideas, article drafts after queue approval). Choose language, intent, type and template.
 7. Inspect jobs, resolve overlap warnings, and review standard WordPress drafts. SEO fields are saved for the detected plugin. Review notes, FAQ, image prompt/alt and schema preview are in the draft's **Editorial Review** metabox.
@@ -59,7 +59,7 @@ One serial job per tick, with a separate bounded link-health worker. WP-Cron rel
 
 Dashboard can request a background tick; its POST action does not execute paid work. Provider timeouts are bounded by the remaining PHP execution limit with eight seconds reserved for cleanup. No synchronous loopback checks are included. Use CLI cron/appropriate hosting for models that need longer responses; unknown transport charges still require billing review. Cancellation applies to waiting/failed/review jobs, not an in-flight HTTP request. Maximum 100 pending jobs. Cancelling a job or trashing/deleting its owned draft releases its keyword for a new job; active duplicates remain blocked.
 
-Before each paid attempt, reserve a conservative bound based on UTF-8 input bytes and maximum output tokens. Known usage settles at configured rates. Definite 400/401 errors (and Claude 403/404/413) release reservations; errors without trustworthy usage retain reservations; temporary HTTP failures can retry with a fresh reservation and bounded backoff. Transport timeouts/interrupted workers require explicit review/retry. Reservations count against UTC day/month limits. Provider billing is authoritative; cached discounts and special model charges are not inferred. Unresolved reservations are deliberately not cleared automatically. Review provider usage before retrying; 0.1.3 has no reconciliation UI.
+Before each paid attempt, reserve a conservative bound based on UTF-8 input bytes and maximum output tokens. Known usage settles at configured rates. Definite 400/401 errors (and Claude 403/404/413) release reservations; errors without trustworthy usage retain reservations; temporary HTTP failures can retry with a fresh reservation and bounded backoff. Transport timeouts/interrupted workers require explicit review/retry. Reservations count against UTC day/month limits. Provider billing is authoritative; cached discounts and special model charges are not inferred. Unresolved reservations are deliberately not cleared automatically. Review provider usage before retrying; 0.1.4 has no reconciliation UI.
 
 ### SEO and multilingual operation
 
