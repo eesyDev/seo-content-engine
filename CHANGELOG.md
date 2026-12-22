@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.3 — 2026-12-22
+
+- Add Anthropic (Claude) as a selectable provider (Settings → Provider: `anthropic`). Messages API over the WordPress HTTP API with a fixed endpoint, no redirects and `anthropic-version: 2026-10-21`; no SDK/Guzzle bundled. Test Connection uses the free Models endpoint.
+- Keys are stored per provider: `SCE_ANTHROPIC_API_KEY` (wp-config/environment) or option `sce_anthropic_api_key`; the OpenAI key is untouched. Saving or removing a key in Settings affects only the selected provider. Uninstall deletes both stored keys.
+- Claude answers: thinking blocks ignored, JSON accepted inside a Markdown fence, cache token usage counted as input. Server-side refusal fallback (`fallbacks: "default"`) for Claude 5 Opus/Sonnet/Fable/Mythos, not Haiku; filter `sce_anthropic_fallbacks`.
+- Both providers now report why an answer stopped: a cut-off answer (`max_tokens`) or a refusal fails with a clear message after usage is charged, instead of "invalid JSON". HTTP 529 (overloaded) is retried as temporary.
+- New `tests/anthropic.php` (23 assertions), also added to CI.
+
+## 0.1.2 — 2026-12-22
+
+- Catch full containment of a new topic's two or more distinct meaningful terms in an existing title, H1 or focus-keyword field before a paid generation request. Keep Jaccard similarity for partial matches and do not promote reversed/generic one-word containment. Add both review examples, Russian coverage, negative cases and queue assertions proving no draft, API request or budget reservation is created.
+- Fold common Russian case/number endings (Cyrillic tokens only) before overlap comparison, so «разработка сайта», «разработку сайтов» and «интеграции Kaspi Pay» match existing «Разработка сайтов…» / «Интеграция Kaspi Pay…» titles. Latin tokens, job fingerprints and stored data are unchanged. A different city or a single word still cannot force a pause.
+- Rebuild the installable ZIP for this version; verified on WordPress 7.2 + MySQL 8.0 with no SEO plugin, Yoast and Rank Math.
+
 ## 0.1.1 — 2026-12-22
 
 Correctness repair following review. Version 0.1.0 is superseded and must not be treated as production-ready.

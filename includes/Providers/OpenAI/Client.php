@@ -73,6 +73,10 @@ final class Client implements Provider {
 			'content'       => (string) ( $b['choices'][0]['message']['content'] ?? '' ),
 			'input_tokens'  => max( 0, (int) $b['usage']['prompt_tokens'] ),
 			'output_tokens' => max( 0, (int) $b['usage']['completion_tokens'] ),
+			'stop_reason'   => array(
+				'length'         => 'max_tokens',
+				'content_filter' => 'refusal',
+			)[ (string) ( $b['choices'][0]['finish_reason'] ?? '' ) ] ?? (string) ( $b['choices'][0]['finish_reason'] ?? '' ),
 		);
 	}
 }

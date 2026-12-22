@@ -6,6 +6,7 @@ wp_clear_scheduled_hook( 'sce_manual_tick' );
 wp_clear_scheduled_hook( 'sce_link_tick' );
 // API credentials are never retained after uninstall.
 delete_option( 'sce_api_key' );
+delete_option( 'sce_anthropic_api_key' );
 if ( ! get_option( 'sce_delete_on_uninstall' ) ) {
 	return; }
 global $wpdb;
