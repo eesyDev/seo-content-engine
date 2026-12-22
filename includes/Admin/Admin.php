@@ -153,8 +153,8 @@ final class Admin {
 		self::form( 'settings', 'settings' );
 		echo '<div class="sce-grid">';
 		self::select( 'settings[provider]', 'Provider', array_combine( array_keys( Registry::all() ), array_keys( Registry::all() ) ), $s['provider'] );
-		self::field( 'api_key', 'API key · leave empty to retain', '', 'password', Settings::key() ? 'A server-side key is configured. Never returned to the browser.' : 'Prefer SCE_OPENAI_API_KEY in wp-config.php or environment.' );
-		self::field( 'settings[model]', 'Model ID', $s['model'] );
+		self::field( 'api_key', 'API key · leave empty to retain', '', 'password', 'Saved for the selected provider. ' . ( Settings::key() ? 'A server-side key is configured for ' . $s['provider'] . '. Never returned to the browser.' : 'Prefer SCE_OPENAI_API_KEY (OpenAI) or SCE_ANTHROPIC_API_KEY (Claude) in wp-config.php or environment.' ) );
+		self::field( 'settings[model]', 'Model ID', $s['model'], 'text', 'Exact provider model ID, e.g. claude-opus-5-6 or claude-sonnet-5-6 for Claude. Enter that model\'s current prices below.' );
 		foreach ( array(
 			'max_output'    => 'Maximum completion tokens',
 			'timeout'       => 'Timeout seconds (15–180)',
@@ -463,7 +463,7 @@ final class Admin {
 			$s['consent']    = ! empty( $d['consent'] );
 			update_option( 'sce_settings', $s, false );
 			if ( ! empty( $raw['api_key'] ) ) {
-				update_option( 'sce_api_key', sanitize_text_field( $raw['api_key'] ), false ); }
+				update_option( Settings::KEYS[ $s['provider'] ][1] ?? 'sce_api_key', sanitize_text_field( $raw['api_key'] ), false ); }
 			if ( array( $s['post_types'], $s['excluded_ids'] ) !== $previous_index_settings ) {
 				Inventory::start(); }
 		} elseif ( 'templates' === $op ) {
@@ -482,7 +482,7 @@ final class Admin {
 			$r = Registry::current()->test();
 			return is_wp_error( $r ) ? $r : 'Connection and model access verified. No paid content generation performed.';
 		} elseif ( 'clear_key' === $op ) {
-			delete_option( 'sce_api_key' );
+			delete_option( Settings::KEYS[ Settings::get()['provider'] ][1] ?? 'sce_api_key' );
 			return 'Stored key removed. Configuration/environment keys remain controlled by the server.';
 		} elseif ( 'retention' === $op ) {
 			update_option( 'sce_delete_on_uninstall', ! empty( $raw['delete_data'] ), false );

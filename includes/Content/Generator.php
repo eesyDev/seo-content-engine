@@ -48,6 +48,9 @@ final class Generator {
 			Budget::failed( $reservation, $r );
 			return $r; }
 		Budget::settle( $reservation, $r, $s );
+		$incomplete = Registry::incomplete( $r );
+		if ( $incomplete ) {
+			return $incomplete; }
 		$d = Validator::validate( $r['content'], $links, $p, $profile );
 		if ( is_wp_error( $d ) ) {
 			return $d; }

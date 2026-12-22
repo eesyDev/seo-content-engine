@@ -48,6 +48,7 @@ jobs:
           ln -s "$GITHUB_WORKSPACE" /tmp/sce-wp/wp-content/plugins/seo-content-engine
           wp plugin activate seo-content-engine --path=/tmp/sce-wp
           SCE_TEST_ALLOW_RESET=1 php tests/review-regressions.php /tmp/sce-wp/wp-load.php
+          SCE_TEST_ALLOW_RESET=1 php tests/anthropic.php /tmp/sce-wp/wp-load.php
           SCE_TEST_ALLOW_RESET=1 php tests/admin.php /tmp/sce-wp/wp-load.php
           if [ "$SCE_YOAST_VERSION" = "latest" ]; then
             wp plugin install wordpress-seo --activate --path=/tmp/sce-wp
@@ -56,6 +57,7 @@ jobs:
           fi
           wp plugin list --fields=name,version,status --format=table --path=/tmp/sce-wp
           SCE_TEST_ALLOW_RESET=1 php tests/review-regressions.php /tmp/sce-wp/wp-load.php
+          SCE_TEST_ALLOW_RESET=1 php tests/anthropic.php /tmp/sce-wp/wp-load.php
           wp plugin deactivate wordpress-seo --path=/tmp/sce-wp
           if [ "$SCE_RANKMATH_VERSION" = "latest" ]; then
             wp plugin install seo-by-rank-math --activate --path=/tmp/sce-wp
@@ -64,6 +66,7 @@ jobs:
           fi
           wp plugin list --fields=name,version,status --format=table --path=/tmp/sce-wp
           SCE_TEST_ALLOW_RESET=1 php tests/review-regressions.php /tmp/sce-wp/wp-load.php
+          SCE_TEST_ALLOW_RESET=1 php tests/anthropic.php /tmp/sce-wp/wp-load.php
       - name: Uninstall retention and cleanup
         run: SCE_TEST_ALLOW_RESET=1 php tests/uninstall.php /tmp/sce-wp/wp-load.php
       - run: python3 scripts/build.py

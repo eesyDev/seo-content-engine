@@ -1,4 +1,17 @@
-# Review repair report — 0.1.2 — 2026-12-22
+# Review repair report — 0.1.3 — 2026-12-22
+
+## 0.1.3: Claude (Anthropic) provider — WordPress 7.2 + MySQL 8.0
+
+| Configuration | Result |
+|---|---|
+| Claude provider test (`tests/anthropic.php`) — no SEO plugin / Yoast 29.1 / Rank Math 1.0.285 | 23 / 23 / 23 assertions |
+| Existing suites after the change — no SEO plugin / Yoast / Rank Math | 87 integration each; 47 / 47 / 49 review regression; 30 admin; 36 unit; 3 uninstall |
+| WordPress Coding Standards | no findings |
+
+The Claude test checks the request shape (fixed endpoint, `x-api-key`, `anthropic-version`, top-level system, no sampling/thinking parameters), refusal fallback on Opus and its absence on Haiku, draft creation from a fenced JSON answer after a thinking block, usage/cost including cache tokens, `max_tokens` and `refusal` stop reasons, 401 reservation release, 529 retry, per-provider key storage/removal, and that keys and remote bodies never reach logs or rendered HTML. Responses are mocked: **no real Claude request has been made**; the first staging run with a real key is the remaining check.
+
+---
+
 
 ## 0.1.2 verification (WordPress 7.2 + MySQL 8.0)
 
