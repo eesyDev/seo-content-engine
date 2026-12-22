@@ -1,3 +1,9 @@
+# Paid draft safety — 0.1.5 — 2026-12-22
+
+Local runs on WordPress 7.2 / PHP 8.4.1 / SQLite: 68 unit, 23 Claude provider, 46 admin and 3 uninstall assertions; integration plus review regressions 149 without an SEO plugin, 149 with Yoast, 151 with Rank Math. Coding standards and PHP 8.1+ compatibility checks have no findings. MySQL is covered by the CI matrix. AI responses are mocked: **no real paid request has been made**, and the runtime extension has not been tried on real shared hosting.
+
+---
+
 # Settings save repair — 0.1.4 — 2026-12-22
 
 Business Profile and AI settings share one form. Tests serialize the real DOM controls associated with the lower Save button, submit to the actual nonced admin handler, then verify both stored options and reloaded values. New checks cover text/multiline profile fields, validation before writes, temporary restoration after validation/worker-lock failure without storing keys, Save and test, and existing-key retention. The previous permission/nonce and provider tests remain in place.

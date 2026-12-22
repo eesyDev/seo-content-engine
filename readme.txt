@@ -4,7 +4,7 @@ Tags: content, editorial, seo, drafts, internal-links
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.1.4
+Stable tag: 0.1.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -36,6 +36,9 @@ No. Locale and business facts are configurable. Public CPTs are selectable.
 No. Human editorial review is mandatory. Similarity is a warning, not proof of search cannibalization.
 
 == Changelog ==
+= 0.1.5 =
+Keeps paid AI answers, extends the worker time limit, sends the exact response format and detects more price formats. See CHANGELOG.md.
+
 = 0.1.4 =
 Unified profile and AI settings save; retained non-secret inputs after errors; tests of actual form submissions.
 
