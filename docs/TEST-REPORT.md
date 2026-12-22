@@ -1,4 +1,24 @@
-# Review repair report — 0.1.1 — 2026-12-22
+# Review repair report — 0.1.2 — 2026-12-22
+
+## 0.1.2 verification (WordPress 7.2 + MySQL 8.0)
+
+0.1.2 adds directional topic-containment detection (2+ meaningful terms fully inside an existing title, H1 or focus keyword → high overlap, pause before any paid request) and light Russian case/number ending folding for Cyrillic tokens. Executed on a disposable WordPress 7.2 / PHP 8.4.1 site with **MySQL 8.0** (Docker), then the installable ZIP was installed and re-tested:
+
+| Configuration | Result |
+|---|---|
+| No SEO plugin | 87 integration + 47 review regression + 30 admin assertions |
+| Yoast SEO 29.1 | 87 integration + 47 review regression assertions |
+| Rank Math 1.0.285 | 87 integration + 49 review regression assertions |
+| Pure overlap logic (incl. Russian forms, negative cases) | 36 assertions |
+| Queue check: «разработку сайта» vs existing «Разработка сайтов для малого бизнеса в Алматы»; «website development» vs «Website Development Services for Small Businesses in Miami» | paused for review, 0 API calls, no reservation |
+| Queue check: «services pricing guide» vs page «Services»; «интеграции сайтов алматы» (not fully contained) | not paused, proceeds to the provider request |
+| WordPress Coding Standards (project config) | no findings |
+
+Ending folding is a heuristic, not full morphology: rare forms and stem alternations may not match. Still no real paid AI request, browser acceptance run, PHP 8.1/8.2 runtime or WPML/Polylang run.
+
+---
+
+## 0.1.1 report (historical)
 
 **0.1.0 is superseded.** Its original passing tests missed realistic language aliases, short generic headings, index scale/selection, blocked loopback, cancelled jobs and commercial-link relevance. The original test count was not evidence of production readiness. This release adds direct reproductions of those failures; it is still a staging candidate.
 
@@ -41,7 +61,7 @@ The package is tested from an extracted ZIP without runtime vendor dependencies.
 
 ## Not verified / release gates
 
-- **MySQL/MariaDB has not run locally.** Docker socket access is denied by this execution environment, and no local mysqld was found. SQLite results must not be presented as MySQL results. GitHub CI provisions MySQL 8.0 and now runs the review regressions; no remote run is claimed until a repository/runner is available.
+- **MySQL 8.0 verified locally for 0.1.2 (see above); MariaDB not run.** The 0.1.1 results in this section were SQLite-only. GitHub CI provisions MySQL 8.0 and now runs the review regressions; no remote run is claimed until a repository/runner is available.
 - **No real API/model acceptance run or live billing verification.** Test with an authorized staging key and a small limit. Some models do not support this JSON Chat Completions contract. Unknown transport charges remain conservatively reserved; there is no billing reconciliation UI.
 - **No interactive browser run, PHP 8.1/8.2 runtime run or real WPML/Polylang run.** Those remain staging/CI checks. Admin UI remains English.
 - **No 5000-eligible-post performance benchmark.** SQL exclusion is tested with revision/media noise; large-site DB query/cron load still needs measurement. Candidate ranking streams the inventory; it is not an indexed semantic search engine.

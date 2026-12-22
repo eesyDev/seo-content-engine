@@ -8,7 +8,22 @@ final class Overlap {
 	}
 	private static function significant_tokens( string $text ): array {
 		$stops = class_exists( '\WP_Query' ) ? ( new SearchStopwords() )->words() : array();
-		return array_values( array_diff( self::tokens( $text ), $stops ) );
+		return array_values( array_unique( array_map( array( self::class, 'stem' ), array_diff( self::tokens( $text ), $stops ) ) ) );
+	}
+	/**
+	 * Light, conservative inflection folding for Cyrillic words only, so that
+	 * "разработка сайтов" and "разработку сайта" compare as the same topic.
+	 * Strips one common case/number ending; the stem must keep at least 3 letters.
+	 * Latin-script and other tokens are returned unchanged.
+	 */
+	public static function stem( string $token ): string {
+		if ( ! preg_match( '/^\p{Cyrillic}+$/u', $token ) || mb_strlen( $token ) < 4 ) {
+			return $token; }
+		foreach ( array( 'иями', 'ями', 'ами', 'ией', 'иям', 'иях', 'ого', 'его', 'ому', 'ему', 'ыми', 'ими', 'ия', 'ии', 'ию', 'ий', 'ов', 'ев', 'ей', 'ом', 'ем', 'ам', 'ям', 'ах', 'ях', 'ой', 'ый', 'ая', 'яя', 'ое', 'ее', 'ые', 'ие', 'ую', 'юю', 'а', 'я', 'ы', 'и', 'у', 'ю', 'е', 'о', 'ь' ) as $ending ) {
+			if ( str_ends_with( $token, $ending ) && mb_strlen( $token ) - mb_strlen( $ending ) >= 3 ) {
+				return mb_substr( $token, 0, mb_strlen( $token ) - mb_strlen( $ending ) ); }
+		}
+		return $token;
 	}
 	public static function similarity( string $a, string $b ): float {
 		$x = self::significant_tokens( $a );

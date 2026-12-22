@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SEO Content Engine
  * Description: Editorial planning, inventory and AI-assisted draft generation with budget controls.
- * Version: 0.1.1
+ * Version: 0.1.2
  * Requires at least: 6.4
  * Requires PHP: 8.1
  * Text Domain: seo-content-engine
@@ -12,7 +12,7 @@
 namespace SEOContentEngine;
 
 defined( 'ABSPATH' ) || exit;
-define( 'SCE_VERSION', '0.1.1' );
+define( 'SCE_VERSION', '0.1.2' );
 define( 'SCE_FILE', __FILE__ );
 spl_autoload_register(
 	static function ( $class_name ) {

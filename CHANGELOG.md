@@ -1,8 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.1.2 — 2026-12-22
 
 - Catch full containment of a new topic's two or more distinct meaningful terms in an existing title, H1 or focus-keyword field before a paid generation request. Keep Jaccard similarity for partial matches and do not promote reversed/generic one-word containment. Add both review examples, Russian coverage, negative cases and queue assertions proving no draft, API request or budget reservation is created.
+- Fold common Russian case/number endings (Cyrillic tokens only) before overlap comparison, so «разработка сайта», «разработку сайтов» and «интеграции Kaspi Pay» match existing «Разработка сайтов…» / «Интеграция Kaspi Pay…» titles. Latin tokens, job fingerprints and stored data are unchanged. A different city or a single word still cannot force a pause.
+- Rebuild the installable ZIP for this version; verified on WordPress 7.2 + MySQL 8.0 with no SEO plugin, Yoast and Rank Math.
 
 ## 0.1.1 — 2026-12-22
 
