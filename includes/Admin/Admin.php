@@ -133,6 +133,8 @@ final class Admin {
 		foreach ( $stats as $label => $v ) {
 			echo '<article><strong>' . sce_escape( $v ) . '</strong><span>' . sce_escape( $label ) . '</span></article>';
 		} echo '</div><section class="sce-panel"><h2>Background processing</h2><p>One job per tick. WP-Cron depends on site traffic. Use a server cron on low-traffic sites. AI work runs outside this admin request.</p>';
+		if ( get_option( 'sce_runtime_blocked' ) ) {
+			echo '<p class="notice notice-error">Waiting jobs were not started: this server stops PHP before an article can arrive, and the request would be paid for nothing. Run WP-Cron from the command line, raise max_execution_time, or lower the timeout in Settings if your model answers quickly.</p>'; }
 		self::form( 'tick', 'dashboard' );
 		self::button( 'Request background processing' );
 		echo '</form></section>';
@@ -140,20 +142,25 @@ final class Admin {
 		$this->logs( 8 );
 	}
 	private function settings(): void {
-		$s = Settings::get();
-		$p = Settings::profile();
+		$s     = Settings::get();
+		$p     = Settings::profile();
+		$draft = get_transient( 'sce_configuration_draft_' . get_current_user_id() );
+		if ( is_array( $draft ) ) {
+			$p = array_merge( $p, $draft['profile'] ?? array() );
+			$s = array_merge( $s, $draft['settings'] ?? array() ); }
+		self::form( 'configuration', 'settings' );
 		echo '<section class="sce-panel"><h2>Business profile</h2><p>Use verified facts only. This profile is sent with every generation. Do not enter private customer information.</p>';
-		self::form( 'profile', 'settings' );
+		if ( is_array( $draft ) ) {
+			echo '<p class="notice notice-warning">Unsaved changes restored. Save again to apply them. Unsaved API keys are not restored.</p>'; }
 		echo '<div class="sce-grid">';
 		foreach ( Settings::PROFILE as $k ) {
 			self::field( 'profile[' . $k . ']', ucwords( str_replace( '_', ' ', $k ) ), $p[ $k ] ?? '', in_array( $k, array( 'company_name', 'website', 'language', 'country', 'currency' ), true ) ? 'text' : 'textarea', 'commercial_pages' === $k ? 'Existing public URLs, one per line.' : '' ); }
 		echo '</div>';
-		self::button( 'Save business profile' );
-		echo '</form></section><section class="sce-panel"><h2>AI, costs and inventory</h2>';
-		self::form( 'settings', 'settings' );
+		self::button( 'Save profile and AI settings' );
+		echo '</section><section class="sce-panel"><h2>AI, costs and inventory</h2><p>Both Save buttons save the business profile and all AI settings together. Save and test also saves these fields before checking the connection.</p>';
 		echo '<div class="sce-grid">';
 		self::select( 'settings[provider]', 'Provider', array_combine( array_keys( Registry::all() ), array_keys( Registry::all() ) ), $s['provider'] );
-		self::field( 'api_key', 'API key · leave empty to retain', '', 'password', 'Saved for the selected provider. ' . ( Settings::key() ? 'A server-side key is configured for ' . $s['provider'] . '. Never returned to the browser.' : 'Prefer SCE_OPENAI_API_KEY (OpenAI) or SCE_ANTHROPIC_API_KEY (Claude) in wp-config.php or environment.' ) );
+		self::field( 'api_key', 'API key · leave empty to retain', '', 'password', 'Saved for the selected provider. ' . ( Settings::key( (string) $s['provider'] ) ? 'A server-side key is configured for ' . $s['provider'] . '. Never returned to the browser.' : 'Prefer SCE_OPENAI_API_KEY (OpenAI) or SCE_ANTHROPIC_API_KEY (Claude) in wp-config.php or environment.' ) );
 		self::field( 'settings[model]', 'Model ID', $s['model'], 'text', 'Exact provider model ID, e.g. claude-opus-5-6 or claude-sonnet-5-6 for Claude. Enter that model\'s current prices below.' );
 		foreach ( array(
 			'max_output'    => 'Maximum completion tokens',
@@ -173,14 +180,10 @@ final class Admin {
 			} echo '<label><input type="checkbox" name="settings[post_types][]" value="' . esc_attr( $type->name ) . '" ' . checked( in_array( $type->name, $s['post_types'], true ), true, false ) . '>' . sce_escape( $type->label ) . '</label> ';
 		} echo '</fieldset></div>';
 		echo '<p><label><input type="checkbox" name="settings[consent]" value="1" ' . checked( $s['consent'], true, false ) . '> I authorize sending the business profile, editor brief and selected public page titles/keywords to the AI provider. No leads or private post content.</label></p><p>Verify model prices before enabling generation. Failed/uncertain requests retain their full reservation. This is an estimate, not provider billing.</p>';
-		self::button( 'Save settings' );
-		echo '</form>';
-		self::form( 'test', 'settings' );
-		self::button( 'Test Connection' );
-		echo '</form>';
-		self::form( 'clear_key', 'settings' );
-		self::button( 'Remove stored API key' );
-		echo '</form></section><section class="sce-panel"><h2>Reusable prompt templates</h2>';
+		self::button( 'Save profile and AI settings' );
+		echo ' <button class="button" type="submit" name="configuration_action" value="test">Save and test connection</button>';
+		echo ' <button class="button" type="submit" name="configuration_action" value="clear_key">Save and remove stored API key</button>';
+		echo '</section></form><section class="sce-panel"><h2>Reusable prompt templates</h2>';
 		self::form( 'templates', 'settings' );
 		self::field( 'templates', 'JSON object: template name → instructions', wp_json_encode( $s['templates'], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE ), 'textarea' );
 		self::button( 'Save templates' );
@@ -302,7 +305,11 @@ final class Admin {
 				echo '<button class="button" name="job_action" value="cancel">Reject / cancel</button></form>';
 				$actions = ob_get_clean();
 			}
-			$rows[] = array( (int) $j['id'], sce_escape( $d['topic'] ?? '' ), '<span class="sce-badge">' . sce_escape( $j['status'] ) . '</span>', (int) $j['attempts'], $j['post_id'] ? '<a href="' . esc_url( get_edit_post_link( $j['post_id'] ) ?: '#' ) . '">Review draft #' . (int) $j['post_id'] . '</a>' : '', '<details><summary>Details</summary><pre>' . sce_escape( json_decode( $j['result'], true ) ) . '</pre></details>', $actions );
+			$result = json_decode( $j['result'], true );
+			$answer = (string) ( $result['answer'] ?? '' );
+			$issues = count( (array) ( $result['issues'] ?? array() ) );
+			unset( $result['answer'] );
+			$rows[] = array( (int) $j['id'], sce_escape( $d['topic'] ?? '' ), '<span class="sce-badge">' . sce_escape( $j['status'] ) . '</span>', (int) $j['attempts'], $j['post_id'] ? '<a href="' . esc_url( get_edit_post_link( $j['post_id'] ) ?: '#' ) . '">Review draft #' . (int) $j['post_id'] . '</a>' . ( $issues ? ' <strong>' . (int) $issues . ' to fix</strong>' : '' ) : '', '<details><summary>Details</summary><pre>' . sce_escape( $result ) . '</pre></details>' . ( '' !== $answer ? '<details><summary>Paid AI answer (not saved as a draft)</summary><pre>' . sce_escape( $answer ) . '</pre></details>' : '' ), $actions );
 		}
 		// Forms are built here from fixed local markup; table() intentionally strips forms, so render this table separately.
 		echo '<div class="sce-table"><table class="widefat striped"><thead><tr>';
@@ -391,7 +398,13 @@ final class Admin {
 		if ( ! $d ) {
 			echo '<p>No generated editorial review for this publication.</p>';
 			return; }
-		echo '<p>Verify facts, business claims, language, search intent, usefulness and links before publishing. No schema is injected.</p><pre style="white-space:pre-wrap">' . sce_escape( $d ) . '</pre>';
+		echo '<p>Verify facts, business claims, language, search intent, usefulness and links before publishing. No schema is injected.</p>';
+		if ( ! empty( $d['issues'] ) ) {
+			echo '<div class="notice notice-error inline"><p><strong>Fix before publishing:</strong></p><ul style="list-style:disc;padding-left:20px">';
+			foreach ( $d['issues'] as $issue ) {
+				echo '<li>' . sce_escape( $issue ) . '</li>'; }
+			echo '</ul></div>'; }
+		echo '<pre style="white-space:pre-wrap">' . sce_escape( $d ) . '</pre>';
 	}
 	public function handle(): void {
 		if ( ! current_user_can( 'manage_options' ) ) {
@@ -410,62 +423,142 @@ final class Admin {
 		$message = 'Saved.';
 
 		$settings_lock = null;
-		if ( in_array( $op, array( 'settings', 'profile', 'templates', 'clear_key', 'scan' ), true ) ) {
+		if ( in_array( $op, array( 'configuration', 'settings', 'profile', 'templates', 'clear_key', 'scan' ), true ) ) {
 			$settings_lock = new \SEOContentEngine\Security\Lock();
 			if ( ! $settings_lock->acquire() ) {
-				set_transient( 'sce_notice_' . get_current_user_id(), 'Worker is active. Save settings after it finishes.', 120 );
+				$message = 'Worker is active. Retry saving after it finishes.';
+				if ( 'configuration' === $op ) {
+					$this->remember_configuration( $raw );
+					$message .= ' Your profile and AI fields have been retained. An unsaved API key must be entered again.'; }
+				set_transient( 'sce_notice_' . get_current_user_id(), $message, 120 );
 				wp_safe_redirect( admin_url( 'admin.php?page=sce-' . $page ) );
 				exit; }
 		}
+		$failed = false;
 		try {
 			$r = $this->dispatch( $op, $raw );
 			if ( is_wp_error( $r ) ) {
+				$failed  = true;
 				$message = $r->get_error_message();
 			} elseif ( is_string( $r ) ) {
 				$message = $r; }
 		} catch ( \Throwable $e ) {
+			$failed  = true;
 			$message = 'Operation failed. Check configuration and activity log.';
 			Settings::log( 'admin_error', 'operation_failed' ); }
+		if ( 'configuration' === $op ) {
+			if ( $failed ) {
+				$this->remember_configuration( $raw );
+				$message .= ' Entered profile and AI fields were retained. Re-enter any unsaved API key.'; } else {
+				delete_transient( 'sce_configuration_draft_' . get_current_user_id() ); }
+		}
 		if ( $settings_lock ) {
 			$settings_lock->release(); }
 		set_transient( 'sce_notice_' . get_current_user_id(), $message, 120 );
 		wp_safe_redirect( admin_url( 'admin.php?page=sce-' . $page ) );
 		exit;
 	}
+	private function clean_profile( array $raw ): array|\WP_Error {
+		$profile = array();
+		foreach ( Settings::PROFILE as $key ) {
+			if ( isset( $raw[ $key ] ) && ! is_scalar( $raw[ $key ] ) ) {
+				return new \WP_Error( 'profile', 'Business profile fields must contain text.' ); }
+			$profile[ $key ] = sanitize_textarea_field( (string) ( $raw[ $key ] ?? '' ) );
+		}
+		$profile['website'] = esc_url_raw( $profile['website'] );
+		$language           = \SEOContentEngine\Core\Language::resolve( $profile['language'] );
+		if ( is_wp_error( $language ) ) {
+			return $language; }
+		$profile['language'] = $language;
+		if ( strlen( wp_json_encode( $profile ) ) > 30000 ) {
+			return new \WP_Error( 'size', 'Profile too large; maximum 30KB.' ); }
+		return $profile;
+	}
+	private function clean_settings( array $raw ): array|\WP_Error {
+		$settings = Settings::get();
+		foreach ( array( 'model', 'provider', 'excluded_ids' ) as $key ) {
+			$settings[ $key ] = sanitize_text_field( $raw[ $key ] ?? '' ); }
+		if ( ! isset( Registry::all()[ $settings['provider'] ] ) ) {
+			return new \WP_Error( 'provider', 'Unknown provider.' ); }
+		foreach ( array( 'input_rate', 'output_rate', 'daily_limit', 'monthly_limit' ) as $key ) {
+			$settings[ $key ] = min( 100000, max( 0, (float) ( $raw[ $key ] ?? 0 ) ) ); }
+		$settings['timeout']    = max( 15, min( 180, (int) ( $raw['timeout'] ?? 90 ) ) );
+		$settings['max_output'] = max( 512, min( 32000, (int) ( $raw['max_output'] ?? 6000 ) ) );
+		$settings['retries']    = max( 0, min( 3, (int) ( $raw['retries'] ?? 1 ) ) );
+		$settings['post_types'] = array_values( array_diff( array_intersect( (array) ( $raw['post_types'] ?? array() ), get_post_types( array( 'public' => true ) ) ), array( 'attachment' ) ) );
+		$settings['consent']    = ! empty( $raw['consent'] );
+		return $settings;
+	}
+	private function store_settings( array $settings, array $raw ): bool|\WP_Error {
+		$previous = Settings::get();
+		update_option( 'sce_settings', $settings, false );
+		if ( get_option( 'sce_settings' ) !== $settings ) {
+			return new \WP_Error( 'save', 'AI settings could not be saved. Please retry.' ); }
+		if ( ! empty( $raw['api_key'] ) ) {
+			update_option( Settings::KEYS[ $settings['provider'] ][1] ?? 'sce_api_key', sanitize_text_field( $raw['api_key'] ), false ); }
+		if ( array( $settings['post_types'], $settings['excluded_ids'] ) !== array( $previous['post_types'], $previous['excluded_ids'] ) ) {
+			Inventory::start(); }
+		return true;
+	}
+	private function remember_configuration( array $raw ): void {
+		$draft = array(
+			'profile'  => array(),
+			'settings' => array(),
+		);
+		foreach ( Settings::PROFILE as $key ) {
+			if ( isset( $raw['profile'][ $key ] ) && is_scalar( $raw['profile'][ $key ] ) ) {
+				$draft['profile'][ $key ] = sanitize_textarea_field( (string) $raw['profile'][ $key ] ); }
+		}
+		foreach ( array( 'provider', 'model', 'excluded_ids', 'input_rate', 'output_rate', 'daily_limit', 'monthly_limit', 'timeout', 'max_output', 'retries', 'consent' ) as $key ) {
+			if ( isset( $raw['settings'][ $key ] ) && is_scalar( $raw['settings'][ $key ] ) ) {
+				$draft['settings'][ $key ] = sanitize_text_field( (string) $raw['settings'][ $key ] ); }
+		}
+		$draft['settings']['consent']    = ! empty( $raw['settings']['consent'] );
+		$draft['settings']['post_types'] = array_map( 'sanitize_key', array_filter( (array) ( $raw['settings']['post_types'] ?? array() ), 'is_string' ) );
+		// Never retain API keys or arbitrary POST fields in the temporary draft.
+		set_transient( 'sce_configuration_draft_' . get_current_user_id(), $draft, DAY_IN_SECONDS );
+	}
 	private function dispatch( string $op, array $raw ): string|bool|\WP_Error {
 		global $wpdb;
-		if ( 'profile' === $op ) {
-			$p = array();
-			foreach ( Settings::PROFILE as $k ) {
-				$p[ $k ] = sanitize_textarea_field( (string) ( $raw['profile'][ $k ] ?? '' ) );
-			} $p['website'] = esc_url_raw( $p['website'] );
-			$language       = \SEOContentEngine\Core\Language::resolve( $p['language'] );
-			if ( is_wp_error( $language ) ) {
-				return $language; }
-			$p['language'] = $language;
-			if ( strlen( wp_json_encode( $p ) ) > 30000 ) {
-				return new \WP_Error( 'size', 'Profile too large; maximum 30KB.' );
-			} update_option( 'sce_profile', $p, false );
+		if ( 'configuration' === $op ) {
+			if ( ! isset( $raw['profile'], $raw['settings'] ) || ! is_array( $raw['profile'] ) || ! is_array( $raw['settings'] ) ) {
+				return new \WP_Error( 'configuration', 'The form is incomplete. Reload Settings before saving.' ); }
+			$profile = $this->clean_profile( $raw['profile'] );
+			if ( is_wp_error( $profile ) ) {
+				return $profile; }
+			$settings = $this->clean_settings( $raw['settings'] );
+			if ( is_wp_error( $settings ) ) {
+				return $settings; }
+			$action = sanitize_key( $raw['configuration_action'] ?? 'save' );
+			if ( ! in_array( $action, array( 'save', 'test', 'clear_key' ), true ) ) {
+				return new \WP_Error( 'configuration', 'Unknown configuration action.' ); }
+			update_option( 'sce_profile', $profile, false );
+			if ( get_option( 'sce_profile' ) !== $profile ) {
+				return new \WP_Error( 'save', 'Business profile could not be saved. Please retry.' ); }
+			$result = $this->store_settings( $settings, $raw );
+			if ( is_wp_error( $result ) ) {
+				return $result; }
+			Settings::log( 'configuration', 'profile_and_ai_saved' );
+			if ( 'test' === $action ) {
+				$result = Registry::current()->test();
+				return 'Business profile and AI settings saved. ' . ( is_wp_error( $result ) ? $result->get_error_message() : 'Connection and model access verified.' );
+			}
+			if ( 'clear_key' === $action ) {
+				delete_option( Settings::KEYS[ $settings['provider'] ][1] ?? 'sce_api_key' );
+				return 'Business profile and AI settings saved; stored key removed for the selected provider.'; }
+			return 'Business profile and AI settings saved.';
+		} elseif ( 'profile' === $op ) {
+			$profile = $this->clean_profile( (array) ( $raw['profile'] ?? array() ) );
+			if ( is_wp_error( $profile ) ) {
+				return $profile; }
+			update_option( 'sce_profile', $profile, false );
 		} elseif ( 'settings' === $op ) {
-			$s                       = Settings::get();
-			$previous_index_settings = array( $s['post_types'], $s['excluded_ids'] );
-			$d                       = $raw['settings'] ?? array();
-			foreach ( array( 'model', 'provider', 'excluded_ids' ) as $k ) {
-				$s[ $k ] = sanitize_text_field( $d[ $k ] ?? '' ); }
-			if ( ! isset( Registry::all()[ $s['provider'] ] ) ) {
-				return new \WP_Error( 'provider', 'Unknown provider.' ); }
-			foreach ( array( 'input_rate', 'output_rate', 'daily_limit', 'monthly_limit' ) as $k ) {
-				$s[ $k ] = min( 100000, max( 0, (float) ( $d[ $k ] ?? 0 ) ) ); }
-			$s['timeout']    = max( 15, min( 180, (int) ( $d['timeout'] ?? 90 ) ) );
-			$s['max_output'] = max( 512, min( 32000, (int) ( $d['max_output'] ?? 6000 ) ) );
-			$s['retries']    = max( 0, min( 3, (int) ( $d['retries'] ?? 1 ) ) );
-			$s['post_types'] = array_values( array_diff( array_intersect( (array) ( $d['post_types'] ?? array() ), get_post_types( array( 'public' => true ) ) ), array( 'attachment' ) ) );
-			$s['consent']    = ! empty( $d['consent'] );
-			update_option( 'sce_settings', $s, false );
-			if ( ! empty( $raw['api_key'] ) ) {
-				update_option( Settings::KEYS[ $s['provider'] ][1] ?? 'sce_api_key', sanitize_text_field( $raw['api_key'] ), false ); }
-			if ( array( $s['post_types'], $s['excluded_ids'] ) !== $previous_index_settings ) {
-				Inventory::start(); }
+			$settings = $this->clean_settings( (array) ( $raw['settings'] ?? array() ) );
+			if ( is_wp_error( $settings ) ) {
+				return $settings; }
+			$result = $this->store_settings( $settings, $raw );
+			if ( is_wp_error( $result ) ) {
+				return $result; }
 		} elseif ( 'templates' === $op ) {
 			$t = json_decode( $raw['templates'] ?? '', true );
 			if ( ! is_array( $t ) || ! $t || count( $t ) > 30 || strlen( $raw['templates'] ) > 20000 ) {

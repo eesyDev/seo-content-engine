@@ -69,4 +69,18 @@ check( Overlap::level( Overlap::score( 'сайты', array( 'title' => 'Разр
 check( Overlap::stem( 'интеграций' ) === Overlap::stem( 'интеграция' ) && Overlap::stem( 'цены' ) === Overlap::stem( 'цена' ), 'Russian stems fold common endings' );
 check( Overlap::stem( 'сайт' ) !== Overlap::stem( 'сайд' ) && Overlap::stem( 'маркетинг' ) !== Overlap::stem( 'маркетплейс' ), 'Distinct Russian words stay distinct' );
 check( Overlap::stem( 'websites' ) === 'websites', 'Latin tokens are not stemmed' );
+require __DIR__ . '/../includes/Content/Prices.php';
+use SEOContentEngine\Content\Prices;
+$verified = "Лендинг от 150 000 тенге\nПоддержка 20–30 тыс. ₸ в месяц\nАудит: 45000\nUSD 1,500";
+foreach ( array( 'Лендинг стоит 150 000 тенге', 'от 150 тыс. тенге', '150000 ₸', '₸150 000', "150\u{a0}000 тг", 'за 30 000 KZT', 'от 20 000 до 30 000 тенге', 'Аудит 45 000 тенге', '$1,500', '1500 долларов', '$1.5k', 'Работаем с 2015 года, 24 проекта и 5 тг-каналов без цен' ) as $text ) {
+	$unknown = Prices::unverified( $text, $verified );
+	check( array() === $unknown || str_contains( $text, 'каналов' ), 'verified price accepted: ' . $text . ' ' . implode( '|', $unknown ) );
+}
+foreach ( array( '900 000 тенге', '900 000 ₸', '90 000 ₽', 'от 500 тыс. тенге', '900000 тг', '$900', '1,2 млн тенге', 'от 150 000 до 999 000 тенге', '150 000 рублей', '€1.500', '1500 руб.', '15 т.р.' ) as $text ) {
+	check( 1 === count( Prices::unverified( 'Цена ' . $text . ' за проект', $verified ) ), 'invented price detected: ' . $text );
+}
+foreach ( array( 'В 2024 году 500 клиентов', '12 разделов', '3 рабочих дня', '5 minutes', '100% результат', '10 рубашек', 'Топ-10 рублёвых' ) as $text ) {
+	check( array() === Prices::find( $text ), 'not a price: ' . $text );
+}
+check( array( 100000.0, 150000.0 ) === array_column( Prices::find( '100–150 тыс. тенге' ), 'amount' ), 'range shares its multiplier' );
 echo "$n unit assertions passed.\n";

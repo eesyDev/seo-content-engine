@@ -122,6 +122,14 @@ final class Queue {
 		if ( $id ) {
 			global $wpdb;
 			$wpdb->update( Schema::table( 'content_plan' ), array( 'status' => $status ), array( 'id' => $id ) ); } }
+	/** A failed attempt keeps its paid answer; a later attempt without one keeps the earlier answer. */
+	private static function with_answer( array $result, array $j, ?\WP_Error $error = null ): array {
+		$data   = $error ? $error->get_error_data() : null;
+		$answer = is_array( $data ) ? (string) ( $data['answer'] ?? '' ) : '';
+		if ( '' === trim( $answer ) ) {
+			$answer = (string) ( json_decode( $j['result'], true )['answer'] ?? '' ); }
+		return '' === trim( $answer ) ? $result : array_merge( $result, array( 'answer' => $answer ) );
+	}
 	private static function finish( array $j, string $status, array $result, int $post = 0 ): void {
 		global $wpdb;
 		$wpdb->update(
@@ -159,9 +167,12 @@ final class Queue {
 				self::finish(
 					$stale,
 					$existing ? 'draft' : 'failed',
-					array(
-						'code'    => $existing ? 'recovered' : 'interrupted',
-						'message' => 'Interrupted worker. Review draft and provider usage before explicit retry.',
+					self::with_answer(
+						array(
+							'code'    => $existing ? 'recovered' : 'interrupted',
+							'message' => 'Interrupted worker. Review draft and provider usage before explicit retry.',
+						),
+						$stale
 					),
 					(int) ( $existing[0] ?? 0 )
 				);
@@ -171,11 +182,15 @@ final class Queue {
 				if ( ! get_option( 'sce_scan_complete' ) ) {
 					return; }
 			}
-			if ( ! \SEOContentEngine\Core\Runtime::ready() ) {
-				return; }
 			$j = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM %i WHERE status = 'queued' AND available_at <= %s ORDER BY id LIMIT 1", $t, current_time( 'mysql', true ) ), ARRAY_A );
 			if ( ! $j ) {
+				delete_option( 'sce_runtime_blocked' );
 				return; }
+			\SEOContentEngine\Core\Runtime::extend();
+			if ( ! \SEOContentEngine\Core\Runtime::ready() ) {
+				update_option( 'sce_runtime_blocked', time(), false );
+				return; }
+			delete_option( 'sce_runtime_blocked' );
 			$ok = $wpdb->update(
 				$t,
 				array(
@@ -203,9 +218,12 @@ final class Queue {
 							'status'       => 'queued',
 							'available_at' => gmdate( 'Y-m-d H:i:s', time() + min( 3600, 60 * ( 2 ** (int) $j['attempts'] ) ) ),
 							'result'       => wp_json_encode(
-								array(
-									'code'    => 'retry_scheduled',
-									'message' => 'Transient failure; previous cost reservation retained.',
+								self::with_answer(
+									array(
+										'code'    => 'retry_scheduled',
+										'message' => 'Transient failure; previous cost reservation retained.',
+									),
+									$j
 								)
 							),
 						),
@@ -216,9 +234,13 @@ final class Queue {
 					self::finish(
 						$j,
 						'overlap' === $code ? 'review' : 'failed',
-						array(
-							'code'    => $code,
-							'message' => $r->get_error_message(),
+						self::with_answer(
+							array(
+								'code'    => $code,
+								'message' => $r->get_error_message(),
+							),
+							$j,
+							$r
 						)
 					); }
 			} else {
