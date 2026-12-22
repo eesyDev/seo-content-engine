@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Catch full containment of a new topic's two or more distinct meaningful terms in an existing title, H1 or focus-keyword field before a paid generation request. Keep Jaccard similarity for partial matches and do not promote reversed/generic one-word containment. Add both review examples, Russian coverage, negative cases and queue assertions proving no draft, API request or budget reservation is created.
+
 ## 0.1.1 — 2026-12-22
 
 Correctness repair following review. Version 0.1.0 is superseded and must not be treated as production-ready.

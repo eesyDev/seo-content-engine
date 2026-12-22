@@ -37,4 +37,26 @@ check(
 );
 foreach ( array( array( 'website development services miami', 'Services' ), array( 'contact form plugin for WordPress', 'Contact' ), array( 'how to choose a crm for a team', 'How to' ) ) as $pair ) { check( Overlap::level( Overlap::similarity( $pair[0], $pair[1] ) ) === 'low', 'Generic short title cannot block: ' . $pair[1] ); }
 check( Overlap::similarity( 'crm automation workflows', 'crm automation workflows' ) === 1.0, 'Exact substantive topic retained' );
+// Directional containment must catch short substantive topics before a paid request.
+foreach ( array(
+    array( 'website development', 'Website Development Services for Small Businesses in Miami' ),
+    array( 'kaspi pay integration', 'Kaspi Pay integration for WooCommerce online stores' ),
+    array( 'разработка сайтов', 'Разработка сайтов для малого бизнеса в Алматы' ),
+) as $pair ) {
+    $candidate = array( 'title' => $pair[1], 'h1' => '', 'keywords' => '', 'url' => 'https://example.org/unrelated' );
+    check( Overlap::level( Overlap::score( $pair[0], $candidate ) ) === 'high', 'Full substantive topic containment: ' . $pair[0] );
+    $candidate['title'] = $pair[0];
+    check( Overlap::level( Overlap::score( $pair[1], $candidate ) ) !== 'high', 'Containment is directional: ' . $pair[0] );
+}
+foreach ( array(
+    array( 'website development services miami', 'Services' ),
+    array( 'contact form plugin setup', 'Contact' ),
+    array( 'how to choose a crm for a team', 'How to' ),
+    array( 'website website', 'Website Services for Small Businesses in Miami' ),
+    array( 'website development automation', 'Website Development Services for Small Businesses in Miami' ),
+) as $pair ) {
+    $candidate = array( 'title' => $pair[1], 'h1' => '', 'keywords' => '', 'url' => 'https://example.org/unrelated' );
+    check( Overlap::level( Overlap::score( $pair[0], $candidate ) ) !== 'high', 'Generic or partial containment cannot force a pause: ' . $pair[0] );
+}
+check( Overlap::level( Overlap::score( 'website development', array( 'title' => 'Website', 'h1' => 'Development', 'keywords' => '', 'url' => 'https://example.org/unrelated' ) ) ) !== 'high', 'Topic coverage cannot combine unrelated candidate fields' );
 echo "$n unit assertions passed.\n";
